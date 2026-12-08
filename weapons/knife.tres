@@ -6,12 +6,14 @@
 [ext_resource type="AudioStream" uid="uid://b3v067xwplx75" path="res://audio/melee/knife_hit.wav" id="hit"]
 [ext_resource type="AudioStream" path="res://audio/melee/swoosh.tres" id="swing"]
 [ext_resource type="AudioStream" uid="uid://btt6btsjd7hy0" path="res://audio/melee/knife_throw.wav" id="throw_hit"]
+[ext_resource type="SpriteFrames" path="res://weapons/knife_planted.tres" id="floor_anim"]
 
 [resource]
 script = ExtResource("1_script")
 Name = "Knife"
 Look = ExtResource("2_look")
 FloorLook = ExtResource("3_floor")
+PlantedLook = ExtResource("floor_anim")
 HoldOffset = Vector2(3.5, 0)
 Ammo = 0
 Cooldown = 0.3

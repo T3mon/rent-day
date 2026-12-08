@@ -15,6 +15,7 @@ public partial class WeaponData : Resource
 	[Export] public Texture2D FloorLook;         // drawn on the floor, seen from the side, the same size as in hand
 	[Export] public Texture2D StuckLook;         // drawn when impaled in an enemy: only the hilt and wound show, so it looks buried, not laid on top
 	[Export] public SpriteFrames PlantedLook;    // optional looping animation when first placed upright in the floor before being picked up
+	[Export] public SpriteFrames FloorShine;     // optional looping glint drawn over FloorLook until first picked up (tools/anim/weapon_floor.py)
 	[Export] public Vector2 HoldOffset;          // where the picture's centre sits, measured from the hand
 	[Export] public Vector2 Muzzle;              // where bullets come out, measured from the hand
 

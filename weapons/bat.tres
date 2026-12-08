@@ -5,12 +5,14 @@
 [ext_resource type="Texture2D" uid="uid://dyr22lvmjl683" path="res://weapons/bat_floor.png" id="3_floor"]
 [ext_resource type="AudioStream" path="res://audio/melee/bat_hit.tres" id="hit"]
 [ext_resource type="AudioStream" uid="uid://cdeyay4lfufj2" path="res://audio/melee/bat_swing.wav" id="swing"]
+[ext_resource type="SpriteFrames" path="res://weapons/bat_shine.tres" id="floor_anim"]
 
 [resource]
 script = ExtResource("1_script")
 Name = "Bat"
 Look = ExtResource("2_look")
 FloorLook = ExtResource("3_floor")
+FloorShine = ExtResource("floor_anim")
 HoldOffset = Vector2(7.5, 0)
 Ammo = 0
 Cooldown = 0.42

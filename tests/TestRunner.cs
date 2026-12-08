@@ -39,7 +39,7 @@ public partial class TestRunner : SceneTree
 		Check("every scene and resource loads", LoadProblems());
 		Check("animation frames lie inside their pictures", FrameProblems());
 		Check("characters have every animation the code plays", AnimationProblems());
-		Check("weapons have their pictures and sound", WeaponProblems());
+		Check("weapons have their pictures, sound and first look on the floor", WeaponProblems());
 		Check("floors are set up right", FloorProblems());
 		Check("every shader is in the warm-up list", ShaderProblems());
 		Check("the export leaves out what players shouldn't get", ExportProblems());
@@ -533,6 +533,8 @@ public partial class TestRunner : SceneTree
 		foreach (WeaponData weapon in Weapons().Where(w => w.Name != "Fists"))
 			if (weapon.Look == null || weapon.FloorLook == null || weapon.ShotSound == null)
 				yield return $"{weapon.ResourcePath} is missing its picture or sound";
+			else if (weapon.PlantedLook?.HasAnimation("idle") != true && weapon.FloorShine?.HasAnimation("idle") != true)
+				yield return $"{weapon.ResourcePath} has no planted look or floor shine with an idle loop";
 	}
 
 	private IEnumerable<string> FloorProblems()

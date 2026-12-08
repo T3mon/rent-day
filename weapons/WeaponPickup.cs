@@ -22,6 +22,7 @@ public partial class WeaponPickup : CharacterBody2D
 	private Sprite2D _look;
 	private Sprite2D _shadow;
 	private AnimatedSprite2D _planted; // upright first-spawn animation in the floor (e.g. katana with fluttering red ribbon)
+	private AnimatedSprite2D _shine;   // or a glint now and then over the lying weapon, until first picked up
 	private AudioStreamPlayer2D _hitSound; // the weapon's hit sound for being thrown into an enemy (knife, bat)
 	private float _spin;
 	private bool _thrown;
@@ -72,11 +73,13 @@ public partial class WeaponPickup : CharacterBody2D
 		_shadow.Texture = Data?.FloorLook;
 		_look.Rotation = _shadow.Rotation = GD.Randf() * Mathf.Tau;
 
-		// Freshly placed in a level (never dropped or thrown yet): stand upright in the floor if this weapon has a PlantedLook.
-		if (!_launched && Data?.PlantedLook != null)
+		// Freshly placed in a level (never dropped or thrown yet): stuck upright in the floor if this weapon has a
+		// PlantedLook (the katana and knife), else lying with a faint glint now and then (FloorShine).
+		if (_launched || Data == null)
+			return;
+		if (Data.PlantedLook != null)
 		{
-			_look.Visible = false;
-			_shadow.Visible = false;
+			_look.Visible = _shadow.Visible = false;
 			_planted = new AnimatedSprite2D
 			{
 				SpriteFrames = Data.PlantedLook,
@@ -84,21 +87,33 @@ public partial class WeaponPickup : CharacterBody2D
 				ZIndex = 1,
 			};
 			AddChild(_planted);
-			_planted.Play("idle");
+			PlayFromAnywhere(_planted);
 		}
+		else if (Data.FloorShine != null)
+		{
+			_shine = new AnimatedSprite2D { SpriteFrames = Data.FloorShine };
+			_look.AddChild(_shine); // turns with the lying weapon
+			PlayFromAnywhere(_shine);
+		}
+	}
+
+	// Each pickup starts somewhere else in its loop, so a room's weapons don't glint in step.
+	private static void PlayFromAnywhere(AnimatedSprite2D sprite)
+	{
+		sprite.Play("idle");
+		sprite.SetFrameAndProgress(GD.RandRange(0, sprite.SpriteFrames.GetFrameCount("idle") - 1), GD.Randf());
 	}
 
 	// Sends the gun sliding. thrown = true makes it dangerous to enemies.
 	public void Launch(Vector2 velocity, bool thrown)
 	{
 		_launched = true;
-		if (_planted != null)
-		{
-			_planted.QueueFree();
-			_planted = null;
-			_look.Visible = true;
-			_shadow.Visible = true;
-		}
+		if (_look != null) // a dropped gun is launched before it's in the tree
+			_look.Visible = _shadow.Visible = true;
+		_planted?.QueueFree();
+		_planted = null;
+		_shine?.QueueFree();
+		_shine = null;
 		Velocity = velocity;
 		_thrown = thrown;
 		_spin = thrown ? 28f : (float)GD.RandRange(-10.0, 10.0);

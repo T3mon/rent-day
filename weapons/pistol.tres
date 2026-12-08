@@ -5,11 +5,13 @@
 [ext_resource type="Texture2D" uid="uid://b4rrv7mpitcmo" path="res://weapons/pistol_floor.png" id="3_floor"]
 [ext_resource type="AudioStream" uid="uid://5s2aoxwtdbci" path="res://audio/pistol.wav" id="4_sound"]
 [ext_resource type="AudioStream" uid="uid://d0p32unjq1x5a" path="res://audio/pickup_pistol.wav" id="5_pickup"]
+[ext_resource type="SpriteFrames" path="res://weapons/pistol_shine.tres" id="floor_anim"]
 
 [resource]
 script = ExtResource("1_script")
 Look = ExtResource("2_look")
 FloorLook = ExtResource("3_floor")
+FloorShine = ExtResource("floor_anim")
 HoldOffset = Vector2(2.5, 0)
 Muzzle = Vector2(7.5, 0)
 ShotSound = ExtResource("4_sound")

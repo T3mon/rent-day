@@ -55,6 +55,12 @@ Gameplay rules are in [mechanics/](mechanics/).
   the game's pixels and look pasted on). The barrier's bubble: **`tools/anim/barrier.py`** draws its strips
   (raise, hold, warn, fade, pop) into `art/barrier/` and `art/barrier.tres`, which `effects/Barrier.cs` plays;
   the player's own pose for raising it (`barrier`, `gun_barrier`...) is in `tools/anim/anims.py`.
+- **A weapon's first look on the floor** (until anyone picks it up, drops or throws it): the katana and knife
+  stand stuck in the floor (`WeaponData.PlantedLook`), the guns and bat lie flat with a faint glint now and then
+  (`WeaponData.FloorShine`, drawn over the floor look). **`tools/anim/weapon_floor.py`** draws the knife's and the
+  glints into `weapons/`; the katana's (`katana_planted`) is hand-drawn. Weapons leaning on walls were tried and
+  dropped: seen from straight above, with walls drawn as flat strips, a leaning weapon just looks like one lying
+  crooked.
 - **Props, walls and floors** are generated too: **`tools/props/build.py`** (Python with Pillow) draws
   every `props/<name>.png`, the wall tiles `levels/walls3.png` and the floor tiles `levels/floors4.png` and `.tres`
   (drawn in `tools/props/floors.py`; the test level still uses the older `floors3`);

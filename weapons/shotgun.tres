@@ -5,12 +5,14 @@
 [ext_resource type="Texture2D" path="res://weapons/shotgun_floor.png" id="3_floor"]
 [ext_resource type="AudioStream" path="res://audio/shotgun_shot.wav" id="4_sound"]
 [ext_resource type="AudioStream" path="res://audio/pickup_shotgun.wav" id="5_pickup"]
+[ext_resource type="SpriteFrames" path="res://weapons/shotgun_shine.tres" id="floor_anim"]
 
 [resource]
 script = ExtResource("1_script")
 Name = "Shotgun"
 Look = ExtResource("2_look")
 FloorLook = ExtResource("3_floor")
+FloorShine = ExtResource("floor_anim")
 HoldOffset = Vector2(6.5, 0)
 Muzzle = Vector2(19.5, 0)
 Ammo = 4
