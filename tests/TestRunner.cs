@@ -56,6 +56,7 @@ public partial class TestRunner : SceneTree
 		await RewindPlaysBack();
 		await KatanaComboAndThrowKill();
 		await BarrierAbsorbsHit();
+		await BlinkPhasesThroughWall();
 	}
 
 	private async Task Frames(int n)
@@ -434,6 +435,77 @@ public partial class TestRunner : SceneTree
 		await Frames(1);
 	}
 
+	// Blink (C): vanishes in a straight line toward the cursor, phases straight through a wall onto clear
+	// floor on the far side, starts cooldown, and won't blink again while recharging.
+	private async Task BlinkPhasesThroughWall()
+	{
+		var world = new Node2D();
+		Root.AddChild(world);
+		CurrentScene = world;
+		LevelGrid.Build(world, new Rect2(-400f, -400f, 1200f, 800f));
+
+		var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+		world.AddChild(player);
+		await Frames(2);
+
+		// Place an interior wall 48 px straight ahead along the player's aim line (connected around its ends).
+		Vector2 aim = Vector2.Right.Rotated(player.GetNode<Node2D>("Visual").GlobalRotation);
+		var wall = new StaticBody2D
+		{
+			CollisionLayer = Layers.World,
+			CollisionMask = 0,
+			Position = player.GlobalPosition + aim * 48f,
+			Rotation = aim.Angle(),
+		};
+		wall.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(12f, 120f) } });
+		world.AddChild(wall);
+		await Frames(2);
+		LevelGrid.Build(world, new Rect2(-400f, -400f, 1200f, 800f));
+
+		var problems = new List<string>();
+		Vector2 start = player.GlobalPosition;
+		await Press("blink");
+		if (!player.Blinking)
+			problems.Add("the blink key didn't start a blink");
+
+		// Wait past BlinkTime (0.14 s = ~9 ticks at 60 fps) for materialization on the far side of the wall.
+		await Frames(12);
+		float moved = (player.GlobalPosition - start).Dot(aim);
+		if (moved < 80f)
+			problems.Add($"blink didn't phase past the interior wall (only moved {moved:0} px along aim)");
+		if (player.BlinkWait <= 0f)
+			problems.Add("blink didn't start its cooldown after arriving");
+
+		await Press("blink");
+		if (player.Blinking)
+			problems.Add("blinked again before it recharged");
+
+		// Exterior check: an enclosed room with no doorway out must block blinking through its outer wall.
+		var sealedRoom = new Node2D();
+		world.AddChild(sealedRoom);
+		Vector2 boxCenter = new(300f, 300f);
+		foreach (var (offset, size) in new[]
+		{
+			(new Vector2(0f, -40f), new Vector2(96f, 12f)),
+			(new Vector2(0f, 40f), new Vector2(96f, 12f)),
+			(new Vector2(-40f, 0f), new Vector2(12f, 96f)),
+			(new Vector2(40f, 0f), new Vector2(12f, 96f)),
+		})
+		{
+			var side = new StaticBody2D { CollisionLayer = Layers.World, CollisionMask = 0, Position = boxCenter + offset };
+			side.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = size } });
+			sealedRoom.AddChild(side);
+		}
+		await Frames(2);
+		LevelGrid.Build(world, new Rect2(-400f, -400f, 1200f, 800f));
+		if (LevelGrid.Reachable(boxCenter, boxCenter + Vector2.Right * 80f))
+			problems.Add("LevelGrid.Reachable allowed blinking outside an enclosed building");
+
+		Check("blink vanishes, phases straight through interior walls to clear floor, blocks exterior walls, and recharges", problems);
+		world.Free();
+		await Frames(1);
+	}
+
 	private void Check(string what, IEnumerable<string> problems)
 	{
 		string[] found = problems.ToArray();
@@ -510,6 +582,7 @@ public partial class TestRunner : SceneTree
 		var player = new List<string> { "choke", "fin_knife", "fin_bat", "fin_fists", "kick", "shield_grab", "snap", "shove", "die_kick", "die_crawl", "die_one_arm" };
 		player.AddRange(kinds.Select(k => k + "shield"));
 		player.AddRange(kinds.Select(k => k + "barrier"));
+		player.AddRange(kinds.Select(k => k + "blink"));
 		player.AddRange(kinds.SelectMany(k => "fblr".Select(way => k + "dash_" + way)));
 		var enemy = new List<string> { "held" };
 		enemy.AddRange(kinds.Select(k => k + "look"));

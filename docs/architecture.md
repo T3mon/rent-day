@@ -54,7 +54,10 @@ Gameplay rules are in [mechanics/](mechanics/).
 - **Skill effects** are pixel art like everything else, never lines drawn in code (those come out sharper than
   the game's pixels and look pasted on). The barrier's bubble: **`tools/anim/barrier.py`** draws its strips
   (raise, hold, warn, fade, pop) into `art/barrier/` and `art/barrier.tres`, which `effects/Barrier.cs` plays;
-  the player's own pose for raising it (`barrier`, `gun_barrier`...) is in `tools/anim/anims.py`.
+  the player's own pose for raising it (`barrier`, `gun_barrier`...) is in `tools/anim/anims.py`. The blink's
+  phase tears and trail wisps: **`tools/anim/blink.py`** draws `out`, `in`, and `trail` into `art/blink/` and
+  `art/blink.tres`, which `effects/Blink.cs` plays; the player's landing pose (`blink`, `gun_blink`...) is in
+  `tools/anim/anims.py`.
 - **A weapon's first look on the floor** (until anyone picks it up, drops or throws it): the katana and knife
   stand stuck in the floor (`WeaponData.PlantedLook`), the guns and bat lie flat with a faint glint now and then
   (`WeaponData.FloorShine`, drawn over the floor look). **`tools/anim/weapon_floor.py`** draws the knife's and the

@@ -47,6 +47,9 @@ public partial class Main : Node2D
 	private Control _barrier;
 	private float _barrierGlow; // seconds the barrier tile stays up, fully lit, after it recharges
 	private static readonly Texture2D BarrierIcon = GD.Load<Texture2D>("res://art/icons/barrier.png"); // 14 px
+	private Control _blink;
+	private float _blinkGlow; // seconds the blink tile stays up, fully lit, after it recharges
+	private static readonly Texture2D BlinkIcon = GD.Load<Texture2D>("res://art/icons/blink.png"); // 14 px
 	private ColorRect _slowLook;
 	private ShaderMaterial _slowShader;
 	private float _slowFade; // 0..1, how far slow motion's look is in
@@ -93,6 +96,9 @@ public partial class Main : Node2D
 		_barrier = new Control { Name = "Barrier", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
 		_barrier.Draw += DrawBarrier;
 		GetNode("HUD").AddChild(_barrier);
+		_blink = new Control { Name = "Blink", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_blink.Draw += DrawBlink;
+		GetNode("HUD").AddChild(_blink);
 		_battery = new Control { Name = "SlowMeter", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
 		_battery.Draw += DrawBattery;
 		GetNode("HUD").AddChild(_battery);
@@ -342,6 +348,12 @@ public partial class Main : Node2D
 		if (_barrier.Visible)
 			_barrier.QueueRedraw();
 
+		bool blinkBusy = !_player.IsDead && (_player.Blinking || _player.BlinkWait > 0f);
+		_blinkGlow = blinkBusy ? 0.3f : _player.IsDead ? 0f : Mathf.Max(_blinkGlow - dt, 0f);
+		_blink.Visible = blinkBusy || _blinkGlow > 0f;
+		if (_blink.Visible)
+			_blink.QueueRedraw();
+
 		float nextX = 8f;
 		if (_dash.Visible)
 		{
@@ -353,7 +365,12 @@ public partial class Main : Node2D
 			_barrier.Position = new Vector2(nextX, 8f);
 			nextX += Tile + 6f;
 		}
-		bool anyTile = _dash.Visible || _barrier.Visible;
+		if (_blink.Visible)
+		{
+			_blink.Position = new Vector2(nextX, 8f);
+			nextX += Tile + 6f;
+		}
+		bool anyTile = _dash.Visible || _barrier.Visible || _blink.Visible;
 		_battery.Position = anyTile ? new Vector2(nextX, 11f) : new Vector2(8f, 8f);
 		_note.Position = new Vector2(16f, anyTile ? 8f + Tile + 18f : _battery.Visible ? 20f : 6f);
 	}
@@ -366,6 +383,8 @@ public partial class Main : Node2D
 	private void DrawDash() => DrawAbilityTile(_dash, DashIcon, _player.DashWait, _player.DashCooldown, "dash", active: false);
 
 	private void DrawBarrier() => DrawAbilityTile(_barrier, BarrierIcon, _player.BarrierWait, _player.BarrierCooldown, "barrier", active: _player.BarrierUp);
+
+	private void DrawBlink() => DrawAbilityTile(_blink, BlinkIcon, _player.BlinkWait, _player.BlinkCooldown, "blink", active: _player.Blinking);
 
 	private void DrawAbilityTile(Control tile, Texture2D icon, float wait, float cooldown, string action, bool active)
 	{

@@ -25,6 +25,7 @@ public partial class Character
 	protected string ShieldPose => Kind + "shield";
 	protected string DashPose(string way) => Kind + "dash_" + way; // way: f, b, l, r from where he aims
 	protected string BarrierPose => Kind + "barrier"; // raising the barrier (the player's own)
+	protected string BlinkPose => Kind + "blink";     // materializing out of a blink (the player's own)
 
 	// Squash and stretch on top: x along where he faces, y across (the dash: Player.DashSmush).
 	protected Vector2 Smush = Vector2.One;
@@ -82,9 +83,9 @@ public partial class Character
 	{
 		if (_action != null && _bodySprite.IsPlaying())
 		{
-			Gun.Visible = _action.StartsWith("gun_dash") || _action == "gun_barrier"; // the one-offs show the hands, not a gun; a dash or the barrier still holds it
-			// Dashes and multi-hit combo steps 2 & 3 draw their own split/spinning legs in the pose frame, so hide the walk legs.
-			_legs.Visible = !_action.Contains("dash") && !_action.EndsWith("_swing_2") && !_action.EndsWith("_swing_3");
+			Gun.Visible = _action.StartsWith("gun_dash") || _action == "gun_barrier" || _action == "gun_blink"; // the one-offs show the hands, not a gun; a dash, barrier or blink still holds it
+			// Dashes, blink landing, and multi-hit combo steps 2 & 3 draw their own legs in the pose frame, so hide the walk legs.
+			_legs.Visible = !_action.Contains("dash") && !_action.EndsWith("blink") && !_action.EndsWith("_swing_2") && !_action.EndsWith("_swing_3");
 			return;
 		}
 		_action = null;

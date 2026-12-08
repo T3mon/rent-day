@@ -64,7 +64,16 @@ public partial class Player : Character
 	[Export] public float DashCooldown = 5f;    // seconds before the next one
 
 	public float DashWait { get; private set; } // seconds until you can dash again; 0 = ready
-	public override bool Dodging => _dashLeft > 0f;
+	public override bool Dodging => _dashLeft > 0f || _blinkLeft > 0f;
+
+	// Blink ("blink", C): vanishes for a split second and reappears in a straight line toward the cursor,
+	// phasing through walls and furniture. Lands at the furthest clear spot up to BlinkDistance.
+	[Export] public float BlinkDistance = 112f;    // straight-line distance toward the mouse (~7 tiles)
+	[Export] public float BlinkTime = 0.14f;       // seconds vanished between departure and arrival
+	[Export] public float BlinkCooldown = 6f;      // seconds before you can blink again
+
+	public float BlinkWait { get; private set; }   // seconds until ready again; 0 = ready
+	public bool Blinking => _blinkLeft > 0f;
 
 	// Barrier ("barrier", Q): a temporary sphere around you that absorbs one lethal attack (bullet, shotgun
 	// blast, melee swing, or dog bite) and shatters visually. Cooldown starts once it breaks or fades out.
@@ -83,6 +92,7 @@ public partial class Player : Character
 	private static readonly AudioStream DashWhoosh = GD.Load<AudioStream>("res://audio/dash.tres"); // one of six, at random
 	private static readonly AudioStream BarrierUpSound = GD.Load<AudioStream>("res://audio/barrier_up.wav");   // armour snapping on
 	private static readonly AudioStream BarrierPopSound = GD.Load<AudioStream>("res://audio/barrier_pop.wav"); // a sci-fi impact
+	private static readonly AudioStream BlinkSound = GD.Load<AudioStream>("res://audio/blink.wav");            // phase blink sweep
 
 	private Camera2D _camera;
 	private AudioStreamPlayer2D _blowSound, _finalBlowSound, _grabSound, _struggleSound, _bodyFallSound;
@@ -113,6 +123,11 @@ public partial class Player : Character
 	private Barrier _barrierVisual;
 	private AudioStreamPlayer2D _barrierSound;
 	private float _barrierGraceLeft;
+	private AudioStreamPlayer2D _blinkSound;
+	private float _blinkLeft;
+	private Vector2 _blinkTarget;
+	private float _blinkAngle;
+	private Rect2 _floorBounds; // level bounds set by SetCameraLimits, so Blink never leaves the map
 
 	public override void _Ready()
 	{
@@ -132,6 +147,8 @@ public partial class Player : Character
 		AddChild(_barrierVisual);
 		_barrierSound = new AudioStreamPlayer2D { Stream = BarrierUpSound };
 		AddChild(_barrierSound);
+		_blinkSound = new AudioStreamPlayer2D { Stream = BlinkSound };
+		AddChild(_blinkSound);
 		Died += () => DropShield(Visual.Transform.X); // shot from behind: he goes down with you
 		Died += () =>
 		{
@@ -164,6 +181,7 @@ public partial class Player : Character
 	// Keep the camera inside the level, so you never see past its edges.
 	public void SetCameraLimits(Rect2I area)
 	{
+		_floorBounds = new Rect2(area.Position, area.Size).Grow(-12f); // keep a body-radius margin inside the map fence
 		_camera.LimitLeft = area.Position.X;
 		_camera.LimitTop = area.Position.Y;
 		_camera.LimitRight = area.End.X;
@@ -180,9 +198,15 @@ public partial class Player : Character
 		UpdateSlowMotion(1f / Engine.PhysicsTicksPerSecond); // ticks keep coming 60 times a real second, at any game speed
 		UpdateSwing(dt);
 		UpdateBarrier(dt);
+		UpdateBlink(dt);
+		if (Blinking)
+		{
+			Velocity = Vector2.Zero;
+			return; // vanished mid-blink: untouchable, no movement, shooting, or grabbing until arrival
+		}
 		DashWait = Mathf.Max(DashWait - dt, 0f);
 		_dashLeft -= dt;
-		Vector2 smush = Dodging ? SmushAt(DashSmush, 1f - _dashLeft / DashTime) : Vector2.One;
+		Vector2 smush = _dashLeft > 0f ? SmushAt(DashSmush, 1f - _dashLeft / DashTime) : Vector2.One;
 		Smush = _dashSideways ? Vector2.One + (new Vector2(smush.Y, smush.X) - Vector2.One) * 0.6f : smush; // wide shoulders read worse than a long body
 		if (_victim != null)
 		{
@@ -202,6 +226,9 @@ public partial class Player : Character
 
 		// WASD -> a direction. Right = (1, 0), up-left = (-0.7, -0.7), nothing held = (0, 0).
 		Vector2 direction = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+
+		if (Input.IsActionJustPressed("blink") && BlinkWait <= 0f && !Dodging && _shield == null)
+			TryBlink();
 
 		if (Input.IsActionJustPressed("barrier") && BarrierWait <= 0f && !BarrierUp && !Dodging)
 		{
@@ -297,6 +324,76 @@ public partial class Player : Character
 
 		if (Input.IsActionJustPressed("execute"))
 			StartExecution();
+	}
+
+	// Starts a straight-line blink toward the mouse cursor, phasing through interior walls and furniture.
+	// Lands at the cursor (up to BlinkDistance), walking back in 4 px steps if the exact spot is blocked.
+	private void TryBlink()
+	{
+		Vector2 toMouse = GetGlobalMousePosition() - GlobalPosition;
+		float wantedDistance = Mathf.Min(toMouse.Length(), BlinkDistance);
+		if (wantedDistance < 16f)
+			return;
+		Vector2 aim = toMouse.Normalized();
+		Vector2? landing = FindBlinkLanding(aim, wantedDistance);
+		if (!landing.HasValue)
+			return; // blocked or outside the building: don't waste the cooldown
+
+		Vector2 start = GlobalPosition;
+		_blinkTarget = landing.Value;
+		_blinkAngle = aim.Angle();
+		_blinkLeft = BlinkTime;
+		Velocity = Vector2.Zero;
+		ResetSwing();
+
+		// Departure pixel-art phase tear + 3 straight-line trail wisps across the blink segment.
+		Blink.Spawn(this, start, _blinkAngle, "out");
+		for (int step = 1; step <= 3; step++)
+			Blink.Spawn(this, start.Lerp(_blinkTarget, step / 4f), _blinkAngle, "trail");
+
+		Visual.Visible = false;
+		_legsPicture.Visible = false;
+		_blinkSound.Play();
+	}
+
+	// Counts down the vanish beat and materializes the player at _blinkTarget when it ends.
+	private void UpdateBlink(float dt)
+	{
+		if (_blinkLeft > 0f)
+		{
+			_blinkLeft = Mathf.Max(_blinkLeft - dt, 0f);
+			if (_blinkLeft > 0f)
+				return;
+
+			GlobalPosition = _blinkTarget;
+			Visual.Visible = true;
+			_legsPicture.Visible = true;
+			Blink.Spawn(this, GlobalPosition, _blinkAngle, "in");
+			Act(BlinkPose);
+			ShakeCamera.Shake(1.2f);
+			BlinkWait = DevSettings.Current.NoCooldowns ? 0f : BlinkCooldown;
+		}
+		else
+			BlinkWait = Mathf.Max(BlinkWait - dt, 0f);
+	}
+
+	// Furthest clear floor spot along `aim` up to `maxDistance`, inside the building's connected rooms
+	// (never inside a wall, furniture, or outside an exterior wall).
+	private Vector2? FindBlinkLanding(Vector2 aim, float maxDistance)
+	{
+		const float MinDistance = 16f;
+		const float Step = 4f;
+		bool hasBounds = _floorBounds.Size != Vector2.Zero;
+		for (float dist = maxDistance; dist >= MinDistance; dist -= Step)
+		{
+			Vector2 candidate = GlobalPosition + aim * dist;
+			if (hasBounds && !_floorBounds.HasPoint(candidate))
+				continue;
+			if (!LevelGrid.Wedged(candidate, Layers.World | Layers.Furniture)
+				&& LevelGrid.Reachable(GlobalPosition, candidate))
+				return candidate;
+		}
+		return null;
 	}
 
 	// Counts down the active barrier window, its post-pop grace, and its recharge cooldown.

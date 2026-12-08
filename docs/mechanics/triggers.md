@@ -133,3 +133,13 @@ Pick up the nearest enemy lying on the floor within reach and hold him in front 
 - **Throwing him (right-click):** you shove him the way you face and he flies like a hard knockdown (about 7 tiles). The first standing enemy he slides into goes down too (a dodger who sees it coming slides out of the way), and he stops there: both are knocked down, alive. Thrown hard into a wall, he dies on it: flat against it with his arms flung out, a crash, goo splashing back off the wall, then he slides down it into a crumpled heap. Slowed down by then, he just slumps against it, alive, with a softer crash. Only the thrown body knocks enemies over, never the enemies he knocks down.
 - **Letting go (E again):** barely shot (0 to 2 hits), you snap his neck: you stand still for 0.3 s, then a crack and he drops dead. Shot 3 or more times, you just drop his body.
 - Tuning is on the Player: Shield Hits, Shield Drop After, Shield Speed, Shield Turn, Shield Front, Snap Time, Lift Time, Shield Throw Speed. How fast a thrown enemy must be to die on a wall or bowl an enemy over is on the enemy (Splat Speed, Bowl Speed).
+
+## Blink (`blink`, C)
+
+Vanish for a split second (`0.14 s`) and reappear in a straight line toward the cursor, up to `112 px` (about 7 tiles) away. Unlike Dash, Blink always travels in a straight line to where you aim and phases through interior walls and furniture.
+
+- **Cursor distance:** if the cursor is closer than `112 px`, you blink to the cursor instead of overshooting. If that exact spot is inside a wall or piece of furniture, it walks back in `4 px` steps to the furthest clear spot.
+- **Inside the building only:** `LevelGrid.Reachable` checks that the landing spot is connected on foot through the building's rooms, so you can phase through interior walls but never leave the building past an exterior wall. If no clear spot at least `16 px` ahead is available, Blink doesn't fire and keeps its charge.
+- **Safety & cooldown:** while vanished you are untouchable (`Dodging`), cannot move, shoot, or grab, and can't blink while holding a human shield. On arrival you play the landing pose (keeping whatever weapon is in hand) and the `6 s` cooldown starts (shown as a HUD tile beside Dash and Barrier; `NoCooldowns` clears it).
+- **Look & sound:** native pixel-art strips in `art/blink/` (`tools/anim/blink.py`: `out`, `in`, and 3 `trail` wisps along the line), 5 weapon-aware player landing poses (`*blink`), a `14 px` HUD icon (`tools/icons/blink.py`), and `audio/blink.wav`.
+- Tuning is on the Player: Blink Distance, Blink Time, Blink Cooldown.
