@@ -254,10 +254,12 @@ public partial class Character : CharacterBody2D
 			_corpseBody.FlipV = GD.Randf() < 0.5f;
 			Visual.Rotation = hitDirection.Angle();
 			_lastSlide = 0f;
+			// Sliding dying animations (die_* and lie_katana_throw) need clear floor behind the body so a wall won't hide him.
+			bool room = !LevelGrid.WallBetween(GlobalPosition, GlobalPosition + hitDirection.Normalized() * DyingReach);
 			string chosen = null;
-			if (lethal && !string.IsNullOrEmpty(deathAnimation) && _corpseBody.SpriteFrames.HasAnimation(deathAnimation))
+			if (lethal && room && !string.IsNullOrEmpty(deathAnimation) && _corpseBody.SpriteFrames.HasAnimation(deathAnimation))
 				chosen = deathAnimation;
-			else if (lethal && !LevelGrid.WallBetween(GlobalPosition, GlobalPosition + hitDirection.Normalized() * DyingReach))
+			else if (lethal && room)
 			{
 				string[] dying = System.Array.FindAll(_corpseBody.SpriteFrames.GetAnimationNames(), a => a.StartsWith("die_"));
 				if (dying.Length > 0)

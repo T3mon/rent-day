@@ -4571,10 +4571,10 @@ animations = [{
 "duration": 0.164,
 "texture": SubResource("a78_27")
 }, {
-"duration": 0.04,
+"duration": 0.042,
 "texture": SubResource("a78_28")
 }, {
-"duration": 0.04,
+"duration": 0.042,
 "texture": SubResource("a78_29")
 }, {
 "duration": 0.04,
@@ -4586,10 +4586,10 @@ animations = [{
 "duration": 0.04,
 "texture": SubResource("a78_32")
 }, {
-"duration": 0.035,
+"duration": 0.04,
 "texture": SubResource("a78_33")
 }, {
-"duration": 0.035,
+"duration": 0.04,
 "texture": SubResource("a78_34")
 }, {
 "duration": 0.035,

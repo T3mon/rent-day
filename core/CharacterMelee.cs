@@ -71,7 +71,8 @@ public partial class Character
 		if (weapon == null || _swingWait > 0f || IsDown || IsDead)
 			return false;
 
-		int steps = Mathf.Max(weapon.ComboSteps, 1);
+		// Enemies only use the first swing so they never play a 360-degree spin without a circular hitbox.
+		int steps = Gun.HeldByEnemy ? 1 : Mathf.Max(weapon.ComboSteps, 1);
 		int step = _comboResetLeft > 0f ? _comboStep : 0;
 		_swung = weapon;
 		_swingLeft = weapon.SwingTime;

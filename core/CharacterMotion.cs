@@ -82,7 +82,8 @@ public partial class Character
 		if (_action != null && _bodySprite.IsPlaying())
 		{
 			Gun.Visible = _action.StartsWith("gun_dash"); // the one-offs show the hands, not a gun; a dash still holds it
-			_legs.Visible = !_action.Contains("dash") && _action != "katana_swing_2" && _action != "katana_swing_3"; // dashes and katana dash/spin draw their own legs in the pose
+			// Dashes and multi-hit combo steps 2 & 3 draw their own split/spinning legs in the pose frame, so hide the walk legs.
+			_legs.Visible = !_action.Contains("dash") && !_action.EndsWith("_swing_2") && !_action.EndsWith("_swing_3");
 			return;
 		}
 		_action = null;

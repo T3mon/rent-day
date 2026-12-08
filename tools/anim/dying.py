@@ -247,15 +247,17 @@ def die_one_arm(ch):
 def die_katana_throw(ch):
     """Detailed high-frame throw-kill animation played on anyone killed by a thrown katana:
     impact shock + slash flash -> drops to knees & grabs the buried hilt trying to pull it out ->
-    strength gives out & collapses with a chest wound stain -> weak final reach toward the hilt."""
+    strength gives out & collapses onto his back (using the character's hand-drawn dead sprite so
+    the face always shows) with a chest wound stain -> weak final reach toward the hilt."""
     FLASH_WARM = (255, 246, 214, 255)
     FLASH_PINK = (255, 42, 109, 255)
     WOUND_DARK = (95, 12, 52, 255)
     WOUND_BLOOD = (232, 34, 108, 255)
+    back_draw = parts_draw(on_back(ch))  # reuses art/anim/<name>/<name>_dead.png so every character keeps his face
     STATE = dict(stage='hit', x=0.0, y=0.0, rot=0.0, shear=0.0, turn=0.0,
                  rh=(-4.0, 14.0), lh=(-4.0, -14.0), flash=0.0, kneel=0.0, wound=0.0,
-                 torso=15.0, head=11.0, spread=5.5, kick=0.0,
-                 arm_r=(14.0, 12.0), arm_l=(12.0, -12.0), trail=False, trail_from=0.0)
+                 head_rot=0.0, arm_a=0.0, arm_b=0.0, leg_a=0.0, leg_b=0.0,
+                 trail=False, trail_from=0.0)
 
     def paint_wound(out, cx, cy, radius):
         """Paints an organic crimson-pink chest wound stain right where the katana is buried."""
@@ -306,12 +308,21 @@ def die_katana_throw(ch):
                         if 0 <= fx < N and 0 <= fy + dy < N:
                             out[fy + dy][fx] = col
         else:
-            # Collapsed on the floor, skidding along +x, wound stain on chest, one hand near the hilt
-            sp, k = s['spread'], s['kick']
-            legs = ((-8, 3.5, -19 - 3 * k, sp - (sp - 4) * k), (-8, -3.5, -18, -sp))
-            body_frame = an.lying(ch, torso_len=round(s['torso']), head_x=round(s['head']),
-                                  legs=legs, hands=(s['arm_r'], s['arm_l']), back=True)
-            put(out, body_frame, math.pi + s['rot'], x, y)
+            # Collapsed on his back using the hand-drawn dead sprite (face up, arms/legs articulated)
+            body_out = back_draw(dict(
+                bx=x,
+                brot=s['rot'],
+                head=s['head_rot'],
+                arm_a=s['arm_a'],
+                arm_b=s['arm_b'],
+                arm_b_k=1.0,
+                leg_a=s['leg_a'],
+                leg_b=s['leg_b'],
+            ))
+            for yy in range(N):
+                for xx in range(N):
+                    if body_out[yy][xx][3]:
+                        out[yy][xx] = body_out[yy][xx]
             paint_wound(out, M + x, M + y, s['wound'])
         return out
 
@@ -326,28 +337,29 @@ def die_katana_throw(ch):
         ({'x': 8.5, 'y': 0.5, 'rot': R(4), 'shear': -1.6, 'turn': -0.25, 'kneel': 1.0, 'rh': (1.5, 2.0), 'lh': (1.5, -2.0), 'wound': 3.3}, 90),  # yank 1
         ({'x': 9.0, 'y': -0.8, 'rot': R(-8), 'shear': 1.8, 'turn': 0.25, 'kneel': 1.0, 'rh': (4.5, 2.5), 'lh': (4.5, -2.5), 'wound': 3.6}, 90),
         ({'x': 9.5, 'y': 0.8, 'rot': R(8), 'shear': -2.0, 'turn': -0.3, 'kneel': 1.0, 'rh': (1.0, 2.0), 'lh': (1.0, -2.0), 'wound': 3.9}, 95),   # yank 2
-        # Shuddering as his strength gives out
     ]
+    # Shuddering as his strength gives out
     keys += shudder({'x': 9.8, 'shear': -1.2, 'rot': R(10)}, {'x': 9.4, 'shear': 1.0, 'rot': R(5)}, 3, ms=35)
     keys += [
-        # 3. Left hand slips off the hilt, body pitches onto his back and skids along +x
+        # 3. Left hand slips off the hilt, body pitches onto his back (face up!) and skids along +x
         ({'x': 12.0, 'y': 1.0, 'rot': R(14), 'shear': 0.8, 'turn': 0.3, 'kneel': 0.6, 'rh': (3.0, 3.0), 'lh': (-2.0, -13.0), 'wound': 4.1}, 80),
-        ({'stage': 'back', 'x': 15.0, 'y': 0.5, 'rot': R(10), 'torso': 14.0, 'head': 10.5, 'spread': 6.0,
-          'arm_r': (3.0, 5.0), 'arm_l': (8.0, -14.0), 'trail': True, 'trail_from': 7.0, 'wound': 4.3}, 115),
-        ({'x': 21.0, 'y': 0.0, 'rot': R(5), 'torso': 16.0, 'head': 12.5, 'spread': 10.5,
-          'arm_r': (4.0, 6.0), 'arm_l': (13.0, -15.0), 'wound': 4.5}, 145),
+        ({'stage': 'back', 'x': 15.0, 'y': 0.0, 'rot': R(6), 'head_rot': R(-10),
+          'arm_a': R(45), 'arm_b': R(-135), 'leg_a': R(-12), 'leg_b': R(10),
+          'trail': True, 'trail_from': 7.0, 'wound': 4.3}, 115),
+        ({'x': 21.0, 'rot': R(3), 'head_rot': R(-6),
+          'arm_a': R(22), 'arm_b': R(-115), 'leg_a': R(-6), 'leg_b': R(14), 'wound': 4.5}, 145),
     ]
     # Skid shudder to a stop
-    keys += shudder({'x': 21.8, 'head': 13.4, 'rot': R(7)}, {'x': 21.0, 'head': 12.5, 'rot': R(5)}, 3, ms=35)
-    # 4. One last weak reach of his right hand toward the hilt, leg jerk, then total stillness
+    keys += shudder({'x': 21.8, 'head_rot': R(-12), 'rot': R(5)}, {'x': 21.0, 'head_rot': R(-6), 'rot': R(3)}, 3, ms=35)
+    # 4. One last weak reach toward the buried hilt, leg jerk, head lolls to the side, then stillness
     keys += [
         ({}, 130),
-        ({'kick': 1.0, 'arm_r': (1.5, 3.5), 'head': 11.5}, 80),
-        ({'kick': 0.2, 'arm_r': (6.5, 9.0), 'head': 12.5}, 120),
-        ({'kick': 0.6, 'arm_r': (9.0, 12.0), 'arm_l': (11.0, -14.0)}, 70),
-        ({'kick': 0.0, 'arm_r': (10.5, 13.5), 'arm_l': (12.0, -15.0), 'spread': 11.5}, 140),
+        ({'arm_b': R(-155), 'leg_a': R(14), 'head_rot': R(-18)}, 85),
+        ({'arm_b': R(-75), 'leg_a': R(-4), 'head_rot': R(-4)}, 120),
+        ({'arm_b': R(-35), 'arm_a': R(12), 'leg_b': R(20), 'head_rot': R(10)}, 80),
+        ({'arm_b': R(-20), 'arm_a': R(8), 'leg_a': R(-8), 'leg_b': R(16), 'head_rot': R(14)}, 140),
     ]
-    keys += shudder({'arm_r': (9.5, 13.0), 'head': 13.2}, {'arm_r': (10.5, 13.5), 'head': 12.5}, 4, ms=35)
+    keys += shudder({'arm_b': R(-28), 'head_rot': R(10)}, {'arm_b': R(-20), 'head_rot': R(14)}, 4, ms=35)
     keys += [({}, 400)]
     return tween(keys, draw, STATE, jerk, lambda s: s['x'])
 

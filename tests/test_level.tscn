@@ -1,5 +1,6 @@
 [gd_scene format=4 uid="uid://67o441dpm2b1"]
 
+[ext_resource type="Resource" path="res://weapons/katana.tres" id="katana"]
 [ext_resource type="Resource" uid="uid://cpxggc76wa3it" path="res://weapons/bat.tres" id="bat"]
 [ext_resource type="PackedScene" path="res://enemies/dodger.tscn" id="dodger"]
 [ext_resource type="PackedScene" path="res://props/door.tscn" id="door"]
@@ -164,6 +165,10 @@ Data = ExtResource("bat")
 [node name="Knife" parent="Weapons" unique_id=1139747751 instance=ExtResource("pickup")]
 position = Vector2(560, 400)
 Data = ExtResource("knife")
+
+[node name="Katana" parent="Weapons" unique_id=1753287017 instance=ExtResource("pickup")]
+position = Vector2(592, 400)
+Data = ExtResource("katana")
 
 [node name="NewRoomBat" parent="Weapons" unique_id=854375911 instance=ExtResource("pickup")]
 position = Vector2(1130, 160)
