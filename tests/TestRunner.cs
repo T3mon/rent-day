@@ -58,6 +58,7 @@ public partial class TestRunner : SceneTree
 		await BarrierAbsorbsHit();
 		await BlinkPhasesThroughWall();
 		await SkillWheelTriggersSkill();
+		await RainStaysOutdoors();
 	}
 
 	private async Task Frames(int n)
@@ -580,6 +581,35 @@ public partial class TestRunner : SceneTree
 
 		Check("skill wheel opens, resolves hovered slots and deadzone, scales to many skills, and triggers cleanly", problems);
 		world.Free();
+		await Frames(1);
+	}
+
+	// Level 1's rain: drops fall and puddles lie only where there's sky; the building's floors stay dry.
+	private async Task RainStaysOutdoors()
+	{
+		var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
+		main.Floors = new[] { GD.Load<PackedScene>("res://levels/level_1.tscn") };
+		Root.AddChild(main);
+		CurrentScene = main;
+		await Frames(30);
+		var problems = new List<string>();
+		if (main.FindChild("Rain", true, false) is not Rain rain || main.FindChild("Floor", true, false) is not TileMapLayer floor)
+			problems.Add("level 1 has no rain");
+		else
+		{
+			if (rain.Falling == 0)
+				problems.Add("no drops are falling around the player, who starts outside");
+			if (rain.PuddleSpots.Count == 0)
+				problems.Add("no puddles");
+			foreach (Rect2 puddle in rain.PuddleSpots)
+				if (!rain.Outdoor(puddle.GetCenter()))
+					problems.Add($"a puddle at {puddle.Position} is under the roof");
+			int dry = floor.GetUsedCells().Count(cell => !rain.Outdoor(floor.ToGlobal(floor.MapToLocal(cell))));
+			if (dry == 0 || dry == floor.GetUsedCells().Count)
+				problems.Add($"{dry} of {floor.GetUsedCells().Count} floor tiles are dry: rain should fall only outside the building");
+		}
+		Check("rain falls and puddles lie only outdoors on level 1", problems);
+		main.Free();
 		await Frames(1);
 	}
 

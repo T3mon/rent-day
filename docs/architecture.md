@@ -58,6 +58,11 @@ Gameplay rules are in [mechanics/](mechanics/).
   phase tears and trail wisps: **`tools/anim/blink.py`** draws `out`, `in`, and `trail` into `art/blink/` and
   `art/blink.tres`, which `effects/Blink.cs` plays; the player's landing pose (`blink`, `gun_blink`...) is in
   `tools/anim/anims.py`.
+- **Rain** (level 1 only): an `effects/Rain.cs` node right after the level's Floor layer. Drops fall only where
+  there's sky (asphalt, sidewalk and road-line tiles with no wall on them) and only inside the camera's view: a
+  short slanted streak (straight down, rain comes toward the camera, so streaks stay short and the splashes do
+  most of the work), then a splash, or a ripple where it lands in a puddle. The wet ground is a shade darker.
+  **`tools/anim/rain.py`** draws the streaks, 4 splash variants, the ripple and 4 puddles into `art/rain/`.
 - **A weapon's first look on the floor** (until anyone picks it up, drops or throws it): the katana and knife
   stand stuck in the floor (`WeaponData.PlantedLook`), the guns and bat lie flat with a faint glint now and then
   (`WeaponData.FloorShine`, drawn over the floor look). **`tools/anim/weapon_floor.py`** draws the knife's and the
