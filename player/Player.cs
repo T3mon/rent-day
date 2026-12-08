@@ -198,13 +198,13 @@ public partial class Player : Character
 		UpdateSlowMotion(1f / Engine.PhysicsTicksPerSecond); // ticks keep coming 60 times a real second, at any game speed
 		UpdateSwing(dt);
 		UpdateBarrier(dt);
+		DashWait = Mathf.Max(DashWait - dt, 0f);
 		UpdateBlink(dt);
 		if (Blinking)
 		{
 			Velocity = Vector2.Zero;
 			return; // vanished mid-blink: untouchable, no movement, shooting, or grabbing until arrival
 		}
-		DashWait = Mathf.Max(DashWait - dt, 0f);
 		_dashLeft -= dt;
 		Vector2 smush = _dashLeft > 0f ? SmushAt(DashSmush, 1f - _dashLeft / DashTime) : Vector2.One;
 		Smush = _dashSideways ? Vector2.One + (new Vector2(smush.Y, smush.X) - Vector2.One) * 0.6f : smush; // wide shoulders read worse than a long body
