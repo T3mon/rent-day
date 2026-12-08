@@ -240,6 +240,18 @@ public static class LevelGrid
 	// Is there room for an enemy here? Before the map is built, everywhere is open.
 	public static bool IsOpen(Vector2 at) => _grid == null || IsOpen(CellAt(at));
 
+	// True if `to` is connected on foot to `from` through the building's rooms (doors stay open on the grid,
+	// while exterior walls seal off the outside, so Blink can phase through interior walls but never leave the building).
+	public static bool Reachable(Vector2 from, Vector2 to)
+	{
+		if (_grid == null)
+			return true;
+		if (NearestReachable(from, Layers.World | Layers.Furniture) is not Vector2 start
+			|| NearestReachable(to, Layers.World | Layers.Furniture) is not Vector2 end)
+			return false;
+		return _grid.GetPointPath(CellAt(start), CellAt(end)).Length > 0;
+	}
+
 	// The corners to walk through from `from` to `to`, ending at `to` (or as near as an enemy fits).
 	// Empty if there's no way there.
 	public static List<Vector2> Path(Vector2 from, Vector2 to)

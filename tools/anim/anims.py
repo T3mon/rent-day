@@ -662,13 +662,34 @@ def barrier_cast(base, free_right=True):
             (blend(push, hold, 0.5), 40), (hold, 45), (blend(hold, base, 0.5), 40)]
 
 
-def barrier_animations():
-    """The player's own: raising the barrier, with whatever is in hand."""
-    return {'barrier': barrier_cast({}),
-            'gun_barrier': barrier_cast(GUN, free_right=False),
-            'bat_barrier': barrier_cast(bat_pose(0), free_right=False),
-            'knife_barrier': barrier_cast(KNIFE_REST, free_right=False),
-            'katana_barrier': barrier_cast(katana_pose(0), free_right=False)}
+def blink_land(base, free_right=True):
+    """Materializing out of a blink (Player, 0.25 s, timed to art/blink in): lands low in a split brace,
+    momentum leaning forward, face clear, then rises cleanly into ready stance. A weapon hand keeps its grip."""
+    def pose(shear, body, head, rh, lh, legs=None):
+        p = dict(base, shear=shear, body=body, head=head, lh=lh, legs=legs)
+        if free_right:
+            p['rh'] = rh
+        return p
+    snap = pose(2.4, (2.2, 0), (2.6, 0), (-5, 11), (-5, -11), (((-1, 4), (9, 6)), ((-1, -4), (-9, -6))))
+    brace = pose(1.6, (1.2, 0), (1.4, 0), (4, 12), (4, -12), (((-1, 4), (10, 6)), ((-1, -4), (-7, -5))))
+    rise = pose(0.6, (0.4, 0), (0.5, 0), (3, 11), (3, -11), (((-1, 4), (5, 5)), ((-1, -4), (-3, -5))))
+    return [(snap, 35), (blend(snap, brace, 0.5), 30), (brace, 50), (blend(brace, rise, 0.5), 35),
+            (rise, 40), (blend(rise, base, 0.5), 35), (blend(rise, base, 0.85), 25)]
+
+
+def player_animations():
+    """The player's own skill poses (barrier and blink), with whatever is in hand."""
+    A = {'barrier': barrier_cast({}),
+         'gun_barrier': barrier_cast(GUN, free_right=False),
+         'bat_barrier': barrier_cast(bat_pose(0), free_right=False),
+         'knife_barrier': barrier_cast(KNIFE_REST, free_right=False),
+         'katana_barrier': barrier_cast(katana_pose(0), free_right=False),
+         'blink': blink_land({}),
+         'gun_blink': blink_land(GUN, free_right=False),
+         'bat_blink': blink_land(bat_pose(0), free_right=False),
+         'knife_blink': blink_land(KNIFE_REST, free_right=False),
+         'katana_blink': blink_land(katana_pose(0), free_right=False)}
+    return A
 
 
 def animations():
