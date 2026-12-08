@@ -21,13 +21,13 @@ def lobby():
     """Ground floor of an office block: one big pillared lobby you walk into from the street, glass offices on
     its side, a loop round through the lounge, cafe and security room, the stairs up at the back."""
     f = Floor('level_1.tscn', 'Level1', ground=True)
-    f.room('cafe', 'room', 'terracotta', (96, 96, 304, 240))
-    f.room('security', 'room', 'concrete', (312, 136, 416, 240))
-    f.room('lift hall', 'hall', 'red', (424, 96, 752, 240))
-    f.room('lounge', 'room', 'blue', (96, 248, 248, 432))
-    f.room('lobby', 'room', 'stone', (256, 248, 616, 496))
-    f.room('office A', 'room', 'teal', (624, 248, 752, 368))
-    f.room('office B', 'room', 'lino', (624, 376, 752, 496))
+    f.room('cafe', 'room', 'cafe hex', (96, 96, 304, 240))
+    f.room('security', 'room', 'coin rubber', (312, 136, 416, 240))
+    f.room('lift hall', 'hall', 'hotel carpet', (424, 96, 752, 240))
+    f.room('lounge', 'room', 'ring carpet', (96, 248, 248, 432))
+    f.room('lobby', 'room', 'cream marble', (256, 248, 616, 496))
+    f.room('office A', 'room', 'speckled vinyl', (624, 248, 752, 368))
+    f.room('office B', 'room', 'grid carpet', (624, 376, 752, 496))
 
     f.gap_h(496, 400, 472, thick=16)          # the front entrance
     f.gap_v(248, 296, 392)                    # lobby - lounge
@@ -100,13 +100,13 @@ def spa():
     """A spa: a loop of hallway round a glass-walled pool hall, the rooms off the loop. Dogs follow the walls,
     so they run round and round the loop and come past every doorway."""
     f = Floor('level_2.tscn', 'Level2')
-    f.room('gym', 'room', 'concrete', (64, 96, 272, 184))
-    f.room('juice bar', 'room', 'checker', (280, 64, 456, 184))
-    f.room('office', 'room', 'parquet', (464, 96, 704, 184))
-    f.room('loop', 'hall', 'blue', (64, 192, 584, 256), (64, 256, 128, 384), (64, 384, 584, 448), (520, 256, 584, 384))
-    f.room('pool', 'room', 'pool', (136, 264, 512, 376))
-    f.room('massage', 'room', 'lino', (592, 192, 704, 312))
-    f.room('showers', 'room', 'pink', (592, 320, 704, 384))
+    f.room('gym', 'room', 'gym rubber', (64, 96, 272, 184))
+    f.room('juice bar', 'room', 'terrazzo', (280, 64, 456, 184))
+    f.room('office', 'room', 'birch', (464, 96, 704, 184))
+    f.room('loop', 'hall', 'teak deck', (64, 192, 584, 256), (64, 256, 128, 384), (64, 384, 584, 448), (520, 256, 584, 384))
+    f.room('pool', 'room', 'aqua mosaic', (136, 264, 512, 376))
+    f.room('massage', 'room', 'tatami', (592, 192, 704, 312))
+    f.room('showers', 'room', 'white hex', (592, 320, 704, 384))
 
     f.gap_h(184, 160, 224); f.gap_h(184, 336, 400); f.gap_h(184, 480, 528)   # gym, juice bar, office - loop
     f.gap_v(272, 120, 168)                                                  # gym - juice bar
@@ -171,14 +171,14 @@ def office():
     """An open-plan office: one big room round a glass meeting box, desks in pods. You can see and shoot
     across it but have to walk round the desks. Two heavy enemies; the shotgun is the answer to them."""
     f = Floor('level_3.tscn', 'Level3')
-    f.room('open office', 'room', 'blue', (64, 96, 488, 192), (64, 192, 168, 288), (384, 192, 488, 288), (64, 288, 488, 384))
-    f.room('meeting A', 'room', 'oak', (176, 200, 272, 280))
-    f.room('meeting B', 'room', 'parquet', (280, 200, 376, 280))
-    f.room('boss', 'room', 'cherry', (496, 64, 704, 200))
-    f.room('kitchen', 'room', 'checker', (496, 208, 704, 384))
-    f.room('toilets', 'room', 'pink', (64, 392, 160, 512))
-    f.room('copy room', 'room', 'concrete', (168, 392, 272, 512))
-    f.room('lift hall', 'hall', 'red', (280, 392, 608, 512))
+    f.room('open office', 'room', 'carpet tiles', (64, 96, 488, 192), (64, 192, 168, 288), (384, 192, 488, 288), (64, 288, 488, 384))
+    f.room('meeting A', 'room', 'ash boards', (176, 200, 272, 280))
+    f.room('meeting B', 'room', 'walnut parquet', (280, 200, 376, 280))
+    f.room('boss', 'room', 'mahogany herringbone', (496, 64, 704, 200))
+    f.room('kitchen', 'room', 'beige checker', (496, 208, 704, 384))
+    f.room('toilets', 'room', 'grey tiles', (64, 392, 160, 512))
+    f.room('copy room', 'room', 'raised floor', (168, 392, 272, 512))
+    f.room('lift hall', 'hall', 'navy carpet', (280, 392, 608, 512))
 
     f.glass_h(192, 176, 272); f.glass_h(280, 176, 272); f.gap_v(168, 216, 264)   # meeting A
     f.glass_h(192, 280, 376); f.glass_h(280, 280, 376); f.gap_v(376, 216, 264)   # meeting B
@@ -239,14 +239,14 @@ def club():
     """A club: a big dance floor with a crowd on it, a bar along one side, the VIP lounge behind glass,
     a stage, toilets. Dodgers dance in the crowd."""
     f = Floor('level_4.tscn', 'Level4')
-    f.room('back office', 'room', 'cherry', (64, 96, 224, 200))
-    f.room('bar', 'room', 'purple', (232, 96, 488, 200))
-    f.room('vip', 'room', 'velvet', (496, 64, 672, 200))
-    f.room('toilets', 'room', 'pink', (64, 208, 176, 312))
-    f.room('cloakroom', 'room', 'honey', (64, 320, 176, 432))
-    f.room('dance floor', 'room', 'checker', (184, 208, 568, 480))
-    f.room('stage', 'room', 'oak', (576, 208, 672, 352))
-    f.room('storage', 'room', 'concrete', (576, 360, 672, 480))
+    f.room('back office', 'room', 'worn boards', (64, 96, 224, 200))
+    f.room('bar', 'room', 'arcade carpet', (232, 96, 488, 200))
+    f.room('vip', 'room', 'gold velvet', (496, 64, 672, 200))
+    f.room('toilets', 'room', 'dirty tiles', (64, 208, 176, 312))
+    f.room('cloakroom', 'room', 'red parquet', (64, 320, 176, 432))
+    f.room('dance floor', 'room', 'dance floor', (184, 208, 568, 480))
+    f.room('stage', 'room', 'stage boards', (576, 208, 672, 352))
+    f.room('storage', 'room', 'tread plate', (576, 360, 672, 480))
 
     f.gap_h(200, 256, 336); f.gap_h(200, 400, 480)       # bar - dance floor
     f.door_v(224, 136, 90)                               # back office - bar
@@ -311,14 +311,14 @@ def penthouse():
     """The landlord's penthouse, the last floor: a gallery round a glass-walled pool, rooms off it. Two shield
     enemies hold the gallery; every other type is here too."""
     f = Floor('level_5.tscn', 'Level5')
-    f.room('kitchen', 'room', 'terracotta', (64, 64, 248, 176))
-    f.room('study', 'room', 'cherry', (256, 64, 440, 176))
-    f.room('bedroom', 'room', 'purple', (448, 64, 616, 176))
-    f.room('bathroom', 'room', 'pink', (624, 64, 704, 176))
-    f.room('gallery', 'hall', 'concrete', (64, 184, 456, 256), (64, 256, 152, 416))
-    f.room('pool', 'room', 'pool', (160, 264, 456, 480))
-    f.room('cinema', 'room', 'velvet', (464, 184, 704, 336))
-    f.room('lounge', 'room', 'teal', (464, 344, 640, 448))
+    f.room('kitchen', 'room', 'white marble', (64, 64, 248, 176))
+    f.room('study', 'room', 'walnut chevron', (256, 64, 440, 176))
+    f.room('bedroom', 'room', 'plush', (448, 64, 616, 176))
+    f.room('bathroom', 'room', 'black marble', (624, 64, 704, 176))
+    f.room('gallery', 'hall', 'white oak', (64, 184, 456, 256), (64, 256, 152, 416))
+    f.room('pool', 'room', 'sandstone', (160, 264, 456, 480))
+    f.room('cinema', 'room', 'star carpet', (464, 184, 704, 336))
+    f.room('lounge', 'room', 'deco carpet', (464, 344, 640, 448))
 
     f.gap_h(176, 104, 168); f.gap_h(176, 312, 376)        # gallery - kitchen, study
     f.door_v(440, 96, 90)                                 # study - bedroom

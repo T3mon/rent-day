@@ -4,10 +4,11 @@ using Godot;
 
 namespace RentDay;
 
-// The admin panel: F1 in a run from the editor (an exported game has none). Every testing switch of
-// DevSettings, live, plus tools: a weapon in your hand, any floor, a restart, every enemy dead. The game
-// pauses while it's open; F1 or Esc closes it. Switches are saved to the settings file, so the next run
-// starts with them too. Drawn at the window's own resolution, so it reads clearly over the pixel art.
+// The admin panel: F1 in a run from the editor, or in a demo build (the export preset's "demo" feature;
+// other exports have none). Every testing switch of DevSettings, live, plus tools: a weapon in your hand,
+// any floor, a restart, every enemy dead. The game pauses while it's open; F1 or Esc closes it. In editor
+// runs switches are saved to the settings file, so the next run starts with them too; a demo forgets them
+// when it quits. Drawn at the window's own resolution, so it reads clearly over the pixel art.
 //
 // Laid out like a settings screen: centred over the dimmed game, switches on the left (label left, switch
 // right, a dot on any that differ from a normal game), actions on the right (buttons that wrap), Reset
@@ -141,7 +142,7 @@ public partial class AdminPanel : Control
 			QueueFree();
 		};
 		bottom.AddChild(reset);
-		bottom.AddChild(new Label { Text = "Switches are kept for the next run.", ThemeTypeVariation = "Hint", SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
+		bottom.AddChild(new Label { Text = OS.IsDebugBuild() ? "Switches are kept for the next run." : "Switches last until you quit.", ThemeTypeVariation = "Hint", SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
 		page.AddChild(bottom);
 
 		var box = new PanelContainer { Theme = PanelTheme() };

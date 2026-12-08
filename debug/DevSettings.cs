@@ -4,7 +4,8 @@ namespace RentDay;
 
 // Switches for testing. Flip them in the admin panel (F1 in a run, AdminPanel), or click
 // debug/dev_settings.tres in the FileSystem dock and change them in the Inspector before pressing F5.
-// They only work in runs from the editor (debug builds); an exported game always plays normally.
+// Runs from the editor (debug builds) read them from that file. Any other run starts normal, and only a
+// demo build's admin panel can change them, until it quits.
 // Game code reads them through DevSettings.Current, e.g. DevSettings.Current.EnemiesShoot.
 [GlobalClass]
 public partial class DevSettings : Resource

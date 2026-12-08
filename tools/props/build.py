@@ -1,10 +1,10 @@
 """Draws every prop (props/<name>.png), the wall tiles (levels/walls3.png) and the room floors
-(levels/floors3.png), synthwave but realistic:
+(levels/floors4.png and .tres, drawn in floors.py), synthwave but realistic:
 real shapes and materials (dark wood with grain, velvet, leather, porcelain, chrome), lit by the room's
 neon (a faint cyan edge on top and left, pink on bottom and right), and glowing only where something
 gives off light. Sprites that glow are padded with see-through pixels; they stay centred on the body.
 
-    python tools/props/build.py            every prop and the walls
+    python tools/props/build.py            every prop, the walls and the floors
     python tools/props/build.py sofa bed   just these (file names without .png)
 
 A new prop: a function here, a line in PROPS, then its scene in props/ (see docs/architecture.md).
@@ -13,6 +13,7 @@ import math, os, random, sys
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from synthkit import *
+from floors import sheet, tileset
 
 PROJECT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 
@@ -956,106 +957,6 @@ def wall_sheet():
     return sheet
 
 
-# ---------------------------------------------------------------- the floors (levels/floors3.png)
-# 16 px tiles that repeat seamlessly. Rows 0 and 1: the street and the first floors, kept as they are.
-# Rows 2 and 3: room floors, each its own strong colour, so neighbouring rooms never look alike.
-def noise(t, base, specks, chance=0.35):
-    for y in range(16):
-        for x in range(16):
-            t.putpixel((x, y), random.choice(specks) if random.random() < chance else base)
-
-def planks(colours, seam, joints):
-    """Four boards across the tile, each with its end joint somewhere else."""
-    t = Image.new('RGBA', (16, 16))
-    for b in range(4):
-        base = colours[b % len(colours)]
-        for y in range(b * 4, b * 4 + 4):
-            for x in range(16):
-                c = base
-                if y == b * 4 + 3 or x == joints[b]:
-                    c = seam
-                elif random.random() < 0.12:
-                    c = mix(base, seam, 0.35)
-                t.putpixel((x, y), c)
-    return t
-
-def parquet(light, dark, seam):
-    """Basket weave: 8 px squares of strips, turning a quarter turn from one square to the next."""
-    t = Image.new('RGBA', (16, 16))
-    for y in range(16):
-        for x in range(16):
-            across = ((x // 8) + (y // 8)) % 2 == 0
-            along = y if across else x
-            c = light if (along // 2) % 2 == 0 else dark
-            if x % 8 == 7 or y % 8 == 7:
-                c = seam
-            t.putpixel((x, y), c)
-    return t
-
-def tiles(size, colours, grout, shine=None):
-    t = Image.new('RGBA', (16, 16))
-    for y in range(16):
-        for x in range(16):
-            k = (x // size + y // size * 3) % len(colours)
-            c = grout if x % size == size - 1 or y % size == size - 1 else colours[k]
-            if shine and x % size == 0 and y % size == 0:
-                c = shine
-            t.putpixel((x, y), c)
-    return t
-
-def carpet(base, dark, light):
-    t = Image.new('RGBA', (16, 16))
-    noise(t, base, [dark, dark, light], 0.4)
-    return t
-
-def stone():
-    t = Image.new('RGBA', (16, 16))
-    noise(t, C('#e0d4b4'), [C('#d2c5a2'), C('#ece2c6')], 0.3)
-    for i in range(16):
-        t.putpixel((15, i), C('#b0a280')); t.putpixel((i, 15), C('#b0a280'))
-    return t
-
-def velvet():
-    t = Image.new('RGBA', (16, 16))
-    noise(t, C('#4e2a7a'), [C('#3e1e66'), C('#6a3a9a')], 0.45)
-    for _ in range(5):
-        t.putpixel((random.randrange(16), random.randrange(16)), C('#b05aa8'))
-    return t
-
-def concrete():
-    t = Image.new('RGBA', (16, 16))
-    noise(t, C('#8e8a96'), [C('#827e8c'), C('#9a96a2')], 0.35)
-    t.putpixel((4, 11), C('#6e6a78')); t.putpixel((5, 11), C('#6e6a78')); t.putpixel((11, 3), C('#a6a2ae'))
-    return t
-
-FLOORS = [   # row 2, then row 3, left to right
-    ('oak', lambda: planks([C('#c8955a'), C('#bd8a50'), C('#cf9d63')], C('#8a5e34'), (5, 13, 1, 9))),
-    ('honey', lambda: planks([C('#d6833e'), C('#c9762f'), C('#e09050')], C('#8e4a1e'), (11, 3, 8, 14))),
-    ('cherry', lambda: planks([C('#8e3e2e'), C('#9c4a36'), C('#82352a')], C('#4e1c18'), (2, 10, 6, 13))),
-    ('parquet', lambda: parquet(C('#b8804c'), C('#9c6638'), C('#6e4422'))),
-    ('red carpet', lambda: carpet(C('#a82a3c'), C('#962234'), C('#ba384a'))),
-    ('purple carpet', lambda: carpet(C('#7a2e8e'), C('#6a2480'), C('#8c3aa0'))),
-    ('blue carpet', lambda: carpet(C('#2c4aa0'), C('#24408e'), C('#3a58b4'))),
-    ('teal carpet', lambda: carpet(C('#1f8090'), C('#18707e'), C('#2a92a4'))),
-    ('pink tiles', lambda: tiles(8, [C('#f0a0c4'), C('#ea96bc')], C('#c87aa0'), C('#fbc4dc'))),
-    ('pool tiles', lambda: tiles(4, [C('#6ad0ec'), C('#58c0e0'), C('#7ad8f0')], C('#3a98bc'))),
-    ('checker', lambda: tiles(8, [C('#1e1a26'), C('#ece8ee')], C('#8a8494'))),
-    ('terracotta', lambda: tiles(8, [C('#c86a40'), C('#b85e38')], C('#7e3e24'), C('#d8804e'))),
-    ('cream stone', stone),
-    ('lavender lino', lambda: carpet(C('#a59ad0'), C('#9488c0'), C('#b6acdc'))),
-    ('purple velvet', velvet),
-    ('polished concrete', concrete),
-]
-
-def floor_sheet(old):
-    sheet = Image.new('RGBA', (128, 64))
-    sheet.alpha_composite(old.crop((0, 0, 128, 32)), (0, 0))
-    for i, (name, fn) in enumerate(FLOORS):
-        random.seed(name)
-        sheet.alpha_composite(fn(), ((i % 8) * 16, 32 + (i // 8) * 16))
-    return sheet
-
-
 PROPS = {
     # the ones the levels already use
     'armchair': armchair, 'bathtub': bathtub, 'bed': bed, 'box': box, 'cabinet': cabinet,
@@ -1095,6 +996,8 @@ if __name__ == '__main__':
         PROPS[name]().im.save(os.path.join(PROJECT, 'props', name + '.png'))
     if not sys.argv[1:]:
         wall_sheet().save(os.path.join(PROJECT, 'levels', 'walls3.png'))
-        floors = os.path.join(PROJECT, 'levels', 'floors3.png')
-        floor_sheet(Image.open(floors).convert('RGBA')).save(floors)
+        floors = os.path.join(PROJECT, 'levels', 'floors4')
+        s = sheet(Image.open(os.path.join(PROJECT, 'levels', 'floors3.png')).convert('RGBA'))
+        s.save(floors + '.png')
+        open(floors + '.tres', 'w').write(tileset(s))
     print(len(names), 'props' + ('' if sys.argv[1:] else ', the walls and the floors'))

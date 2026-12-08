@@ -212,7 +212,7 @@ public partial class Main : Node2D
 			GetViewport().SetInputAsHandled();
 			OpenMenu();
 		}
-		else if (e.IsActionPressed("admin_panel") && OS.IsDebugBuild())
+		else if (e.IsActionPressed("admin_panel") && (OS.IsDebugBuild() || OS.HasFeature("demo"))) // demo builds keep it
 		{
 			GetViewport().SetInputAsHandled();
 			OpenAdminPanel();

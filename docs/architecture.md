@@ -52,7 +52,8 @@ Gameplay rules are in [mechanics/](mechanics/).
 - **Ability icons** for the HUD (and later the progression system): **`tools/icons/<name>.py`** (Python, no
   packages) draws `art/icons/<name>.png`, one 14 px picture, shown in a 16 px square (`Main.Tile`); rebuild with `py tools/icons/dash.py`.
 - **Props, walls and floors** are generated too: **`tools/props/build.py`** (Python with Pillow) draws
-  every `props/<name>.png`, the wall tiles `levels/walls3.png` and the floor tiles `levels/floors3.png`;
+  every `props/<name>.png`, the wall tiles `levels/walls3.png` and the floor tiles `levels/floors4.png` and `.tres`
+  (drawn in `tools/props/floors.py`; the test level still uses the older `floors3`);
   rebuild with `python tools/props/build.py` (or name some props: `... build.py sofa bed`).
   - The look: real shapes and materials (dark wood with grain, velvet, leather, porcelain, chrome) lit by
 	the room's neon, a faint cyan on top and left edges and pink on bottom and right, glowing only where
@@ -74,8 +75,12 @@ Gameplay rules are in [mechanics/](mechanics/).
     material is just painting its cells with the same column on another row.
   - Floors: rows 0 and 1 the street and sidewalk; rows 2 and 3 sixteen room floors (oak, honey and cherry
     planks, parquet, red, purple, blue and teal carpet, pink and pool tiles, black and white checker, terracotta,
-    cream stone, lavender lino, purple velvet, polished concrete). Every room gets its own, and rooms side
-    by side never share one, so the floor plan reads by colour.
+    cream stone, lavender lino, purple velvet, polished concrete). From row 4 down, each level has seven or
+    eight floors of its own in its own colours (lobby: cream marble and hotel carpet; spa: aqua mosaic and
+    teak; office: carpet tiles and grey-blue; club: a lit dance floor, black and neon; penthouse: white and
+    black marble, pale oak). Those are 32 px squares (2 x 2 tiles), most with variants (a stain, a crack,
+    another vein) that `floorplan.py` scatters. Every room gets its own, and rooms side by side never share
+    one, so the floor plan reads by colour.
 - **Levels** can be drafted from a floor plan: **`tools/levels/`** (Python, no packages).
   - In `build.py` a level is a function: rooms as rectangles on the 8 px wall grid with 8 px between them (that
     gap becomes the inner wall, and a 16 px band round the lot the outer wall), the doorways, doors and glass cut
@@ -156,7 +161,7 @@ Gameplay rules are in [mechanics/](mechanics/).
   Settings page in `ui/Menu.cs` edits them. Rules in [mechanics/settings.md](mechanics/settings.md).
 - **`Main.cs`**: the top of a run: loads the current floor from its `Floors` list, carries your gun
   up the stairs (static fields outlive the scene reload), HUD, restart, the Esc menu (on Esc, or when the window loses focus), camera limits, builds the level grid, and fences the map's edge (on the furniture layer: nobody walks or is thrown off the map, bullets fly on).
-- **`debug/`**: testing switches (`DevSettings.Current`) and the admin panel (`AdminPanel`, F1), in editor runs only.
+- **`debug/`**: testing switches (`DevSettings.Current`) and the admin panel (`AdminPanel`, F1), in editor runs and demo builds only.
 
 ## Where new things go
 
@@ -217,6 +222,9 @@ Gameplay rules are in [mechanics/](mechanics/).
   with a simplified 16 px version for small views. Both are set in Project Settings → Application → Config.
 - **A Windows build:** Project → Export → "Windows Desktop" (`export_presets.cfg`). It writes
   `RentDay.exe`, `RentDay.pck` and a `data_RentDay_windows_x86_64` folder; send all three together.
+  The preset's Custom Features holds `demo`, which keeps the admin panel (F1) in the build, every switch
+  normal at each launch; clear it for a build without the panel. Exporting needs this Godot version's
+  export templates (Editor → Manage Export Templates).
   The editor's MCP plugin (`addons/godot_ai/`) is a personal tool, not in the repo: git ignores it, so a
   fresh copy needs it installed, or shows errors because `project.godot` still names it. Where it is
   installed, the preset's exclude filter leaves it out of the build, and the plugin takes its game

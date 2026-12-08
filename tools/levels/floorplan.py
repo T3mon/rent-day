@@ -6,18 +6,22 @@ those walls. Wall pieces (neighbour masks), wall materials, floor tiles, shadows
 from that; furniture, stairs, weapons and enemies are placed as given. check() lists what breaks the level
 rules, stats() measures the floor, svg() draws it.
 """
-import base64, struct, math, os, re
+import base64, struct, math, os, re, sys, zlib
 from collections import deque, Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the repo, two up from here
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'props'))
+from floors import LAYOUT, SWATCH  # each level's own floors, and where they sit on levels/floors4.png
 C, T = 8, 16           # wall cell, floor tile
 SIGHT, SCREEN = 183, 400 * 225
 
 MAT = dict(oak=(0, 2), honey=(1, 2), cherry=(2, 2), parquet=(3, 2), red=(4, 2), purple=(5, 2), blue=(6, 2),
            teal=(7, 2), pink=(0, 3), pool=(1, 3), checker=(2, 3), terracotta=(3, 3), stone=(4, 3), lino=(5, 3),
            velvet=(6, 3), concrete=(7, 3))
-TILED = {'pink', 'pool', 'checker', 'terracotta', 'stone'}
-WOOD = {'oak', 'honey', 'cherry', 'parquet'}
+TILED = {'pink', 'pool', 'checker', 'terracotta', 'stone', 'cream marble', 'cafe hex', 'aqua mosaic', 'white hex', 'terrazzo',
+         'beige checker', 'grey tiles', 'dance floor', 'dirty tiles', 'sandstone', 'white marble', 'black marble'}
+WOOD = {'oak', 'honey', 'cherry', 'parquet', 'teak deck', 'birch', 'mahogany herringbone', 'ash boards', 'walnut parquet',
+        'red parquet', 'stage boards', 'worn boards', 'white oak', 'walnut chevron'}
 DRYWALL, BRICK, SHADOW, BLOCK, PAINTED, TIMBER = 0, 1, 2, 3, 4, 5
 ASPHALT, SIDEWALK, STREET = (0, 0), (1, 0), (0, 1)
 
@@ -97,6 +101,20 @@ def encode(cells):
     return base64.b64encode(bytes(out)).decode()
 
 
+def tile(mat, tx, ty):
+    """The atlas tile for floor tile tx, ty of a room floored in mat. A level's own floors repeat every 2 x 2 tiles,
+    and each 2 x 2 square takes one of the floor's variants at random (the same one every build)."""
+    if mat in MAT:
+        return MAT[mat]
+    row, weights = LAYOUT[mat]
+    h = zlib.crc32(f'{mat} {tx // 2} {ty // 2}'.encode()) % sum(weights)
+    v = 0
+    while h >= weights[v]:
+        h -= weights[v]
+        v += 1
+    return (2 * v + tx % 2, row + ty % 2)
+
+
 def near(cells, r):
     """Every cell within Chebyshev distance r of `cells`."""
     out = set()
@@ -126,7 +144,7 @@ class Floor:
 
     # --- drawing the plan ---
     def room(self, name, kind, mat, *rects):
-        assert mat in MAT, mat
+        assert mat in MAT or mat in LAYOUT, mat
         self.rooms.append(Room(name, kind, mat, list(rects)))
 
     def gap_h(self, wy, x0, x1, thick=8):
@@ -263,16 +281,18 @@ class Floor:
         self.map = (mx0, my0, mx1, my1)
         if mx0 < 0 or my0 < 0:
             P.append(f'map starts at {mx0, my0}, left of or above 0')
-        floor = {}
+        floor, names = {}, {}
         for ty in range(my0 // T, my1 // T):
             for tx in range(mx0 // T, mx1 // T):
                 subs = [(2 * tx + a, 2 * ty + b) for b in (0, 1) for a in (0, 1)]
                 mats = [self.rooms[owner[s]].mat for s in subs if s in owner]
                 if mats:
-                    floor[(tx, ty)] = MAT[Counter(mats).most_common(1)[0][0]]
+                    names[(tx, ty)] = Counter(mats).most_common(1)[0][0]
+                    floor[(tx, ty)] = tile(names[(tx, ty)], tx, ty)
                     continue
                 if any(opening.get(s) == 'outer' for s in subs):
-                    floor[(tx, ty)] = MAT['lino']  # the doorstep
+                    names[(tx, ty)] = 'lino'  # the doorstep
+                    floor[(tx, ty)] = MAT['lino']
                     continue
                 if any(s in opening or s in inner for s in subs):
                     found = None
@@ -283,7 +303,8 @@ class Floor:
                                     found = self.rooms[owner[(s[0] + a, s[1] + b)]].mat; break
                             if found: break
                         if found: break
-                    floor[(tx, ty)] = MAT[found or 'concrete']
+                    names[(tx, ty)] = found or 'concrete'
+                    floor[(tx, ty)] = tile(names[(tx, ty)], tx, ty)
                     continue
                 px, py = tx * T + 8, ty * T + 8
                 if self.ground:
@@ -292,7 +313,7 @@ class Floor:
                     floor[(tx, ty)] = SIDEWALK if walk else (STREET if line and tx % 3 == 1 else ASPHALT)
                 else:
                     floor[(tx, ty)] = ASPHALT
-        self.floor_tiles = floor
+        self.floor_tiles, self.floor_names = floor, names
         self.windows = self.place_windows()
         self.furniture, self.furniture_prop = [], []   # one entry per collision rect, and which prop it belongs to
         for i, (scene, x, y, rot) in enumerate(self.props):
@@ -508,7 +529,7 @@ class Floor:
                 ids[path] = short or f'{len(ids) + 1}_{os.path.basename(path).split(".")[0]}'
                 ext.append(f'[ext_resource type="{kind}"' + (f' uid="{uid}"' if uid else '') + f' path="{path}" id="{ids[path]}"]')
             return ids[path]
-        floors = res('TileSet', 'res://levels/floors3.tres', 'uid://kekc68nbqdgk', 'floors')
+        floors = res('TileSet', 'res://levels/floors4.tres', 'uid://bjgk3il0xpp14', 'floors')
         walls = res('TileSet', 'res://levels/walls3.tres', 'uid://cim5lnglo5lk3', 'walls')
         body = [f'[node name="{self.root}" type="Node2D"]', '']
         def node(name, parent, inst=None, typ=None, props=()):
@@ -581,9 +602,9 @@ class Floor:
         out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{(mx1 - mx0) * scale:.0f}" height="{(my1 - my0) * scale:.0f}" '
                f'viewBox="{mx0} {my0} {mx1 - mx0} {my1 - my0}" font-family="sans-serif">']
         out.append(f'<rect x="{mx0}" y="{my0}" width="{mx1 - mx0}" height="{my1 - my0}" fill="#2a2730"/>')
-        inv = {v: k for k, v in MAT.items()}
         for (tx, ty), m in self.floor_tiles.items():
-            col = COL.get(inv.get(m), {SIDEWALK: '#6c6878', STREET: '#d0c060', ASPHALT: '#2a2730'}.get(m, '#2a2730'))
+            name = self.floor_names.get((tx, ty))
+            col = COL.get(name) or SWATCH.get(name) or {SIDEWALK: '#6c6878', STREET: '#d0c060'}.get(m, '#2a2730')
             out.append(f'<rect x="{tx * T}" y="{ty * T}" width="{T}" height="{T}" fill="{col}"/>')
         for c, (m, row) in list(self.inner_tiles.items()) + list(self.outer_tiles.items()):
             out.append(f'<rect x="{c[0] * C}" y="{c[1] * C}" width="{C}" height="{C}" fill="{WALLC[row]}" stroke="#1a1820" stroke-width="0.4"/>')
