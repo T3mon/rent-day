@@ -61,8 +61,9 @@ Gameplay rules are in [mechanics/](mechanics/).
 - **Rain** (level 1 only): an `effects/Rain.cs` node right after the level's Floor layer. Drops fall only where
   there's sky (asphalt, sidewalk and road-line tiles with no wall on them) and only inside the camera's view: a
   short slanted streak (straight down, rain comes toward the camera, so streaks stay short and the splashes do
-  most of the work), then a splash, or a ripple where it lands in a puddle. The wet ground is a shade darker.
-  **`tools/anim/rain.py`** draws the streaks, 4 splash variants, the ripple and 4 puddles into `art/rain/`.
+  most of the work), then a splash. A drop landing by the building is drawn whole even where it crosses the
+  roof's edge (it's in the air above it), so drops never pop out of walls. The wet ground is a shade darker.
+  **`tools/anim/rain.py`** draws the streaks and 4 splash variants into `art/rain/`.
 - **A weapon's first look on the floor** (until anyone picks it up, drops or throws it): the katana and knife
   stand stuck in the floor (`WeaponData.PlantedLook`), the guns and bat lie flat with a faint glint now and then
   (`WeaponData.FloorShine`, drawn over the floor look). **`tools/anim/weapon_floor.py`** draws the knife's and the

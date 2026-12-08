@@ -584,7 +584,7 @@ public partial class TestRunner : SceneTree
 		await Frames(1);
 	}
 
-	// Level 1's rain: drops fall and puddles lie only where there's sky; the building's floors stay dry.
+	// Level 1's rain: drops land only where there's sky; the building's floors stay dry.
 	private async Task RainStaysOutdoors()
 	{
 		var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
@@ -599,16 +599,11 @@ public partial class TestRunner : SceneTree
 		{
 			if (rain.Falling == 0)
 				problems.Add("no drops are falling around the player, who starts outside");
-			if (rain.PuddleSpots.Count == 0)
-				problems.Add("no puddles");
-			foreach (Rect2 puddle in rain.PuddleSpots)
-				if (!rain.Outdoor(puddle.GetCenter()))
-					problems.Add($"a puddle at {puddle.Position} is under the roof");
 			int dry = floor.GetUsedCells().Count(cell => !rain.Outdoor(floor.ToGlobal(floor.MapToLocal(cell))));
 			if (dry == 0 || dry == floor.GetUsedCells().Count)
 				problems.Add($"{dry} of {floor.GetUsedCells().Count} floor tiles are dry: rain should fall only outside the building");
 		}
-		Check("rain falls and puddles lie only outdoors on level 1", problems);
+		Check("rain lands only outdoors on level 1", problems);
 		main.Free();
 		await Frames(1);
 	}

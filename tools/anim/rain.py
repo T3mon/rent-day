@@ -2,9 +2,7 @@
     streak_near, streak_far  a falling drop: a short slanted line, bright at the bottom, fading up its tail.
                              Near drops are longer and brighter; far ones short and dim, so the rain has depth
     splash                   a drop hitting the ground: a dot, a crown of droplets, a ring that widens and breaks
-                             into two dots (strip of frames)
-    ripple                   a drop hitting a puddle: a ring that grows and fades (strip of frames)
-    puddle_1..4              dark water lying on the street, lit on its upper-left rim
+                             into specks (4 variants, one per row, 5 frames each)
 
     python3 tools/anim/rain.py
 
@@ -21,10 +19,6 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art'
 LIGHT = (214, 230, 242)   # a drop's bright head, the splash's first flash
 MID = (146, 174, 200)     # most of a drop and the splash ring
 DIM = (92, 114, 140)      # tails, a fading ring, far drops
-WATER = (46, 50, 74)      # puddle water: a little lighter and bluer than asphalt, as it holds the sky
-DEEP = (38, 41, 62)       # its middle
-RIM = (84, 96, 126)       # the puddle's wet, light-catching edge
-SHEEN = (160, 182, 208)   # light caught on the upper-left of the water
 CLEAR = (0, 0, 0, 0)
 WIND = 0.35               # sideways pixels per pixel of fall: must match Rain.Wind
 
@@ -101,50 +95,6 @@ def splash_frames(seed):
     return frames
 
 
-RIPPLE = 13  # ripple frame size, centre (6, 6)
-
-
-def ripple_frames():
-    c = RIPPLE // 2
-    frames = []
-    for r, col in ((1, LIGHT), (2, MID), (3, MID), (4, DIM), (5, DIM)):
-        f = blank(RIPPLE, RIPPLE)
-        ring(f, c, c, r, col)
-        if r == 1:
-            put(f, c, c, LIGHT)
-        if r >= 3:                       # an inner ring follows the first
-            ring(f, c, c, r - 2, DIM)
-        frames.append(f)
-    return frames
-
-
-def puddle(w, h, seed):
-    """An irregular blob of water: a few overlapping ellipses, deep in the middle, a rim, sheen upper left."""
-    rnd = random.Random(seed)
-    blobs = []
-    for i in range(4):  # lumps spread along the puddle, so its edge wanders instead of being one oval
-        bw, bh = rnd.uniform(w * 0.18, w * 0.3), rnd.uniform(h * 0.28, h * 0.48)
-        cx = bw + 1 + (w - 2 * bw - 2) * (i + rnd.uniform(-0.3, 0.3)) / 3
-        blobs.append((min(max(cx, bw + 1), w - bw - 1), rnd.uniform(bh + 1, h - bh - 1), bw, bh))
-
-    def depth(x, y):
-        return max(1 - ((x + 0.5 - cx) / rx) ** 2 - ((y + 0.5 - cy) / ry) ** 2 for cx, cy, rx, ry in blobs)
-
-    rows = blank(w, h)
-    inside = {(x, y) for y in range(h) for x in range(w) if depth(x, y) > 0}
-    for x, y in inside:
-        edge = any((x + dx, y + dy) not in inside for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        d = depth(x, y)
-        put(rows, x, y, RIM if edge else DEEP if d > 0.55 else WATER)
-    # light from the upper left: a thin sheen on the water just inside the upper-left rim
-    rim_ul = [(x, y) for x, y in inside if (x - 1, y) not in inside or (x, y - 1) not in inside]
-    rim_ul = [p for p in rim_ul if p[0] < w * 0.45 and p[1] < h * 0.6]
-    for x, y in sorted(rim_ul, key=lambda p: p[0] + 2 * p[1])[:max(2, w // 6)]:
-        if (x + 1, y + 1) in inside:
-            put(rows, x + 1, y + 1, SHEEN)
-    return rows
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, length, colours in (('streak_near', 10, [DIM, MID, LIGHT, LIGHT]), ('streak_far', 6, [DIM, DIM, MID])):
@@ -153,11 +103,7 @@ def main():
     s = [splash_frames(v) for v in range(VARIANTS)]
     png(os.path.join(OUT, 'splash.png'), SPLASH * len(s[0]), SPLASH * VARIANTS,
         [row for v in s for row in strip(v, SPLASH, SPLASH)])
-    r = ripple_frames()
-    png(os.path.join(OUT, 'ripple.png'), RIPPLE * len(r), RIPPLE, strip(r, RIPPLE, RIPPLE))
-    for i, (w, h) in enumerate(((22, 11), (30, 14), (16, 9), (40, 17)), 1):
-        png(os.path.join(OUT, f'puddle_{i}.png'), w, h, puddle(w, h, i))
-    print('art/rain: 2 streaks,', VARIANTS, 'splashes of', len(s[0]), 'frames,', len(r), 'ripple frames, 4 puddles')
+    print('art/rain: 2 streaks,', VARIANTS, 'splashes of', len(s[0]), 'frames')
 
 
 if __name__ == '__main__':
