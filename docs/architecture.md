@@ -164,6 +164,7 @@ Gameplay rules are in [mechanics/](mechanics/).
   0.35 s. Meanwhile the death screen's REWIND stays up with its key pressed (`DeathScreen.Sign`), a tracking band
   races up and the counter spins back to 0:00:00, then PLAY for a second. The top-left sign gives way to the
   HUD's dash and battery.
+- **`ui/SkillWheel.cs`**: radial skill selector opened on Middle Mouse (`skill_wheel`), added to the HUD by `Main`. Reads `Player.ActiveSkills` dynamically and scales its pixel-stepped backing disc, ring radius, and card size to fit however many active skills the player has without slowing the game.
 - **`core/Music.cs`**: all music, one player that outlives scene changes (menu song, floor songs, the
   clear song, skip, shuffle, loop, volume). Rules in [mechanics/music.md](mechanics/music.md).
 - **`core/SaveGame.cs`**: one JSON file per named playthrough in `Documents/My Games/Rent Day/Saves`
@@ -194,6 +195,7 @@ Gameplay rules are in [mechanics/](mechanics/).
   `DevSettings.Switches` (both `ActiveSummary()` and `AdminPanel` read it).
 - A new shader: its path in `Menu.Shaders` (`ui/MenuLoading.cs`) too, so the loading screen builds it up front (else it
   may stutter the first time it shows).
+- A new active skill: add an `ActiveSkill` entry in `Player.CreateDefaultSkills()` (or call `Player.RegisterSkill` at runtime), and `ui/SkillWheel.cs` displays and triggers it automatically.
 - A new action (key): in Project Settings → Input Map, and a line in `Keys` in `ui/Menu.cs`, so it shows
   on the controls page and can be changed.
 - A new sound effect: an `AudioStreamPlayer2D` as usual; it lands on the Effects bus by itself.

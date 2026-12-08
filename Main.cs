@@ -50,6 +50,7 @@ public partial class Main : Node2D
 	private Control _blink;
 	private float _blinkGlow; // seconds the blink tile stays up, fully lit, after it recharges
 	private static readonly Texture2D BlinkIcon = GD.Load<Texture2D>("res://art/icons/blink.png"); // 14 px
+	private SkillWheel _skillWheel;
 	private ColorRect _slowLook;
 	private ShaderMaterial _slowShader;
 	private float _slowFade; // 0..1, how far slow motion's look is in
@@ -107,6 +108,9 @@ public partial class Main : Node2D
 
 		// Groups are tags set in the scenes: everyone tagged "player" / "enemies".
 		_player = (Player)GetTree().GetFirstNodeInGroup("player");
+		_skillWheel = new SkillWheel { Name = "SkillWheel" };
+		_skillWheel.Bind(_player);
+		GetNode("HUD").AddChild(_skillWheel);
 		_player.Died += () =>
 		{
 			_message.Visible = false; // FLOOR CLEAR, if it's still up

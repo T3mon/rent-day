@@ -1,7 +1,22 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
 namespace RentDay;
+
+// Descriptor for any active player skill (Dash, Barrier, Blink, and any future skill).
+// Registering a skill on Player.ActiveSkills automatically wires it into the Skill Wheel.
+public readonly record struct ActiveSkill(
+	string Id,
+	string Name,
+	string Action,
+	string IconPath,
+	Func<bool> IsReady,
+	Func<float> Wait,
+	Func<float> Cooldown,
+	Func<bool> Trigger,
+	Func<bool> IsActive = null);
 
 // The player, driven by WASD and the mouse.
 // Dying, the gun and the alive/corpse looks come from Character.
@@ -74,6 +89,7 @@ public partial class Player : Character
 
 	public float BlinkWait { get; private set; }   // seconds until ready again; 0 = ready
 	public bool Blinking => _blinkLeft > 0f;
+	public bool SkillWheelOpen { get; set; }       // true while the radial skill wheel is held open (blocks gunshots on click)
 
 	// Barrier ("barrier", Q): a temporary sphere around you that absorbs one lethal attack (bullet, shotgun
 	// blast, melee swing, or dog bite) and shatters visually. Cooldown starts once it breaks or fades out.
@@ -84,6 +100,44 @@ public partial class Player : Character
 	public float BarrierLeft { get; private set; } // seconds left active; > 0 = barrier is up
 	public float BarrierWait { get; private set; } // seconds until ready again; 0 = ready
 	public bool BarrierUp => BarrierLeft > 0f;
+
+	private List<ActiveSkill> _activeSkills;
+
+	// Single source of truth for every active skill the player currently has.
+	// Adding a skill here (or calling RegisterSkill at runtime) automatically adds it to the Skill Wheel.
+	public IReadOnlyList<ActiveSkill> ActiveSkills => _activeSkills ??= CreateDefaultSkills();
+
+	public void RegisterSkill(ActiveSkill skill)
+	{
+		_activeSkills ??= CreateDefaultSkills();
+		int existing = _activeSkills.FindIndex(entry => entry.Id == skill.Id);
+		if (existing >= 0)
+			_activeSkills[existing] = skill;
+		else
+			_activeSkills.Add(skill);
+	}
+
+	private List<ActiveSkill> CreateDefaultSkills() =>
+	[
+		new("dash", "DASH", "dash", "res://art/icons/dash.png",
+			IsReady: () => DashWait <= 0f && !Dodging,
+			Wait: () => DashWait,
+			Cooldown: () => DashCooldown,
+			Trigger: () => TryDash(),
+			IsActive: () => _dashLeft > 0f),
+		new("barrier", "BARRIER", "barrier", "res://art/icons/barrier.png",
+			IsReady: () => BarrierWait <= 0f && !BarrierUp && !Dodging,
+			Wait: () => BarrierWait,
+			Cooldown: () => BarrierCooldown,
+			Trigger: () => TryBarrier(),
+			IsActive: () => BarrierUp),
+		new("blink", "BLINK", "blink", "res://art/icons/blink.png",
+			IsReady: () => BlinkWait <= 0f && !Dodging,
+			Wait: () => BlinkWait,
+			Cooldown: () => BlinkCooldown,
+			Trigger: () => TryBlink(),
+			IsActive: () => Blinking),
+	];
 
 	private const float ShieldAhead = 12f;     // how far in front of you he's held
 	private static readonly Vector2 ShieldGunHand = new(15f, 11f); // the gun out past his right shoulder, not over his head
@@ -227,29 +281,14 @@ public partial class Player : Character
 		// WASD -> a direction. Right = (1, 0), up-left = (-0.7, -0.7), nothing held = (0, 0).
 		Vector2 direction = Input.GetVector("move_left", "move_right", "move_up", "move_down");
 
-		if (Input.IsActionJustPressed("blink") && BlinkWait <= 0f && !Dodging && _shield == null)
+		if (Input.IsActionJustPressed("blink"))
 			TryBlink();
 
-		if (Input.IsActionJustPressed("barrier") && BarrierWait <= 0f && !BarrierUp && !Dodging)
-		{
-			BarrierLeft = BarrierTime;
-			_barrierVisual.SetActive(BarrierLeft);
-			_barrierSound.Stream = BarrierUpSound;
-			_barrierSound.Play();
-			Act(BarrierPose); // the hands fling out as the bubble pops up
-		}
+		if (Input.IsActionJustPressed("barrier"))
+			TryBarrier();
 
-		if (Input.IsActionJustPressed("dash") && DashWait <= 0f && _shield == null)
-		{
-			_dashDirection = direction != Vector2.Zero ? direction.Normalized() : Vector2.Right.Rotated(Visual.Rotation);
-			_dashLeft = DashTime;
-			DashWait = DevSettings.Current.NoCooldowns ? DashTime : DashCooldown; // ready again once it ends
-			_dashSound.Play();
-			Vector2 way = _dashDirection.Rotated(-Visual.Rotation); // from where he aims, which he keeps facing
-			float off = Mathf.Abs(way.Angle());
-			_dashSideways = off > Mathf.Pi / 4f && off < Mathf.Pi * 3f / 4f;
-			Act(DashPose(off <= Mathf.Pi / 4f ? "f" : off >= Mathf.Pi * 3f / 4f ? "b" : way.Y > 0f ? "r" : "l"));
-		}
+		if (Input.IsActionJustPressed("dash"))
+			TryDash(direction);
 
 		// Dashing: straight on at full burst. Lunging with a melee combo: propelled toward where you swung.
 		// Otherwise ease toward full speed in the movement direction, or ease to a stop.
@@ -293,9 +332,9 @@ public partial class Player : Character
 		bool trigger = Gun.Data is { Automatic: true } || swings
 			? Input.IsActionPressed("shoot")
 			: Input.IsActionJustPressed("shoot");
-		if (trigger && swings && hands)
+		if (!SkillWheelOpen && trigger && swings && hands)
 			TrySwing();
-		else if (trigger && !swings && Gun.TryFire())
+		else if (!SkillWheelOpen && trigger && !swings && Gun.TryFire())
 			Velocity -= aim * Gun.Data.Kickback;
 
 		if (Input.IsActionJustPressed("shield"))
@@ -326,18 +365,50 @@ public partial class Player : Character
 			StartExecution();
 	}
 
+	// Raises the 1-hit barrier sphere if ready. Used by both the Q hotkey and the skill wheel.
+	public bool TryBarrier()
+	{
+		if (IsDead || BarrierWait > 0f || BarrierUp || Dodging)
+			return false;
+		BarrierLeft = BarrierTime;
+		_barrierVisual.SetActive(BarrierLeft);
+		_barrierSound.Stream = BarrierUpSound;
+		_barrierSound.Play();
+		Act(BarrierPose); // the hands fling out as the bubble pops up
+		return true;
+	}
+
+	// Starts a dash in `direction` (or current WASD / aim direction if omitted). Used by Space and the skill wheel.
+	public bool TryDash(Vector2? direction = null)
+	{
+		if (IsDead || DashWait > 0f || _shield != null || Dodging)
+			return false;
+		Vector2 move = direction ?? Input.GetVector("move_left", "move_right", "move_up", "move_down");
+		_dashDirection = move != Vector2.Zero ? move.Normalized() : Vector2.Right.Rotated(Visual.Rotation);
+		_dashLeft = DashTime;
+		DashWait = DevSettings.Current.NoCooldowns ? DashTime : DashCooldown; // ready again once it ends
+		_dashSound.Play();
+		Vector2 way = _dashDirection.Rotated(-Visual.Rotation); // from where he aims, which he keeps facing
+		float off = Mathf.Abs(way.Angle());
+		_dashSideways = off > Mathf.Pi / 4f && off < Mathf.Pi * 3f / 4f;
+		Act(DashPose(off <= Mathf.Pi / 4f ? "f" : off >= Mathf.Pi * 3f / 4f ? "b" : way.Y > 0f ? "r" : "l"));
+		return true;
+	}
+
 	// Starts a straight-line blink toward the mouse cursor, phasing through interior walls and furniture.
 	// Lands at the cursor (up to BlinkDistance), walking back in 4 px steps if the exact spot is blocked.
-	private void TryBlink()
+	public bool TryBlink()
 	{
+		if (IsDead || BlinkWait > 0f || Dodging || _shield != null)
+			return false;
 		Vector2 toMouse = GetGlobalMousePosition() - GlobalPosition;
 		float wantedDistance = Mathf.Min(toMouse.Length(), BlinkDistance);
 		if (wantedDistance < 16f)
-			return;
+			return false;
 		Vector2 aim = toMouse.Normalized();
 		Vector2? landing = FindBlinkLanding(aim, wantedDistance);
 		if (!landing.HasValue)
-			return; // blocked or outside the building: don't waste the cooldown
+			return false; // blocked or outside the building: don't waste the cooldown
 
 		Vector2 start = GlobalPosition;
 		_blinkTarget = landing.Value;
@@ -354,6 +425,7 @@ public partial class Player : Character
 		Visual.Visible = false;
 		_legsPicture.Visible = false;
 		_blinkSound.Play();
+		return true;
 	}
 
 	// Counts down the vanish beat and materializes the player at _blinkTarget when it ends.
