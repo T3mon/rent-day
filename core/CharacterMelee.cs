@@ -168,6 +168,13 @@ public partial class Character
 		PhysicsDirectSpaceState2D space = GetWorld2D().DirectSpaceState;
 		foreach (var hit in space.IntersectShape(query, 8))
 		{
+			if (hit["collider"].As<GodotObject>() is Decoy decoy)
+			{
+				var decoyRay = PhysicsRayQueryParameters2D.Create(GlobalPosition, decoy.GlobalPosition, Layers.World | Layers.Doors);
+				if (space.IntersectRay(decoyRay).Count == 0)
+					decoy.Hit(facing);
+				continue;
+			}
 			if (hit["collider"].As<GodotObject>() is not Character target || target.IsDead || (target.IsDown && !_swung.Lethal) || !_struck.Add(target))
 				continue;
 			var between = PhysicsRayQueryParameters2D.Create(GlobalPosition, target.GlobalPosition, Layers.World | Layers.Doors);

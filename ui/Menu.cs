@@ -38,7 +38,7 @@ public partial class Menu : Control
 	private static readonly (string Group, string Label, string Action)[] Keys =
 	{
 		("COMBAT", null, null), (null, "SHOOT, SWING", "shoot"), (null, "GRAB, THROW", "grab"), (null, "EXECUTE", "execute"), (null, "HUMAN SHIELD", "shield"),
-		(null, "SLOW MOTION", "slow_motion"), (null, "DASH", "dash"), (null, "BARRIER", "barrier"), (null, "BLINK", "blink"), (null, "SKILL WHEEL", "skill_wheel"),
+		(null, "SLOW MOTION", "slow_motion"), (null, "DASH", "dash"), (null, "BARRIER", "barrier"), (null, "BLINK", "blink"), (null, "DECOY", "decoy"), (null, "SKILL WHEEL", "skill_wheel"),
 		("MOVE", null, null), (null, "MOVE UP", "move_up"), (null, "MOVE DOWN", "move_down"), (null, "MOVE LEFT", "move_left"),
 		(null, "MOVE RIGHT", "move_right"), (null, "LOOK AHEAD", "look"),
 		("GAME", null, null), (null, "RESTART FLOOR", "restart"), (null, "PAUSE", "ui_cancel"), (null, "NEXT SONG", "next_song"),

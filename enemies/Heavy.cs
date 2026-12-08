@@ -95,13 +95,14 @@ public partial class Heavy : Enemy
 			_startled = true;
 			Startle();
 		}
-		Vector2 toYou = Target.GlobalPosition - GlobalPosition;
-		if (toYou.Length() > SwingRange)
-			RunTo(Target.GlobalPosition, ChaseSpeed, dt);
+		Vector2 targetPos = CurrentTarget.GlobalPosition;
+		Vector2 toTarget = targetPos - GlobalPosition;
+		if (toTarget.Length() > SwingRange)
+			RunTo(targetPos, ChaseSpeed, dt);
 		else
 			Velocity = Vector2.Zero;
-		Visual.Rotation = toYou.Angle();
-		if (toYou.Length() <= SwingRange && DevSettings.Current.EnemiesShoot)
+		Visual.Rotation = toTarget.Angle();
+		if (toTarget.Length() <= SwingRange && DevSettings.Current.EnemiesShoot)
 			TrySwing();
 	}
 }

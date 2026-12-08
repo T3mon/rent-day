@@ -91,6 +91,19 @@ public partial class Player : Character
 	public bool Blinking => _blinkLeft > 0f;
 	public bool SkillWheelOpen { get; set; }       // true while the radial skill wheel is held open (blocks gunshots on click)
 
+	// Decoy ("decoy", V): projects a walking holographic copy of you straight toward the cursor.
+	// It steers around walls, pushes open closed doors, draws enemy attention/fire onto itself, and
+	// shatters in a chromatic burst that briefly disorients nearby enemies when hit.
+	[Export] public float DecoySpeed = 145f;      // brisk walk speed, pixels per second
+	[Export] public float DecoyDuration = 5f;     // seconds the clone lasts before fading out
+	[Export] public float DecoyCooldown = 10f;    // seconds before you can project another clone
+	[Export] public float DecoyDazeRadius = 120f; // enemies this close with clear sight flinch when it shatters
+	[Export] public float DecoyDazeTime = 0.85f;  // seconds those enemies are disoriented
+
+	public Decoy ActiveDecoy { get; private set; }
+	public bool DecoyUp => ActiveDecoy != null && GodotObject.IsInstanceValid(ActiveDecoy) && !ActiveDecoy.IsPopping;
+	public float DecoyWait { get; private set; }  // seconds until ready again; 0 = ready
+
 	// Barrier ("barrier", Q): a temporary sphere around you that absorbs one lethal attack (bullet, shotgun
 	// blast, melee swing, or dog bite) and shatters visually. Cooldown starts once it breaks or fades out.
 	[Export] public float BarrierTime = 2.5f;      // seconds the barrier stays up
@@ -137,6 +150,12 @@ public partial class Player : Character
 			Cooldown: () => BlinkCooldown,
 			Trigger: () => TryBlink(),
 			IsActive: () => Blinking),
+		new("decoy", "DECOY", "decoy", "res://art/icons/decoy.png",
+			IsReady: () => DecoyWait <= 0f && !DecoyUp && !Dodging && _shield == null,
+			Wait: () => DecoyWait,
+			Cooldown: () => DecoyCooldown,
+			Trigger: () => TryDecoy(),
+			IsActive: () => DecoyUp),
 	];
 
 	private const float ShieldAhead = 12f;     // how far in front of you he's held
@@ -147,6 +166,7 @@ public partial class Player : Character
 	private static readonly AudioStream BarrierUpSound = GD.Load<AudioStream>("res://audio/barrier_up.wav");   // armour snapping on
 	private static readonly AudioStream BarrierPopSound = GD.Load<AudioStream>("res://audio/barrier_pop.wav"); // a sci-fi impact
 	private static readonly AudioStream BlinkSound = GD.Load<AudioStream>("res://audio/blink.wav");            // phase blink sweep
+	private static readonly AudioStream DecoyCastSound = GD.Load<AudioStream>("res://audio/decoy_cast.wav");   // holo projection sweep
 
 	private Camera2D _camera;
 	private AudioStreamPlayer2D _blowSound, _finalBlowSound, _grabSound, _struggleSound, _bodyFallSound;
@@ -178,6 +198,7 @@ public partial class Player : Character
 	private AudioStreamPlayer2D _barrierSound;
 	private float _barrierGraceLeft;
 	private AudioStreamPlayer2D _blinkSound;
+	private AudioStreamPlayer2D _decoySound;
 	private float _blinkLeft;
 	private Vector2 _blinkTarget;
 	private float _blinkAngle;
@@ -203,6 +224,8 @@ public partial class Player : Character
 		AddChild(_barrierSound);
 		_blinkSound = new AudioStreamPlayer2D { Stream = BlinkSound };
 		AddChild(_blinkSound);
+		_decoySound = new AudioStreamPlayer2D { Stream = DecoyCastSound };
+		AddChild(_decoySound);
 		Died += () => DropShield(Visual.Transform.X); // shot from behind: he goes down with you
 		Died += () =>
 		{
@@ -253,6 +276,7 @@ public partial class Player : Character
 		UpdateSwing(dt);
 		UpdateBarrier(dt);
 		DashWait = Mathf.Max(DashWait - dt, 0f);
+		DecoyWait = Mathf.Max(DecoyWait - dt, 0f);
 		UpdateBlink(dt);
 		if (Blinking)
 		{
@@ -280,6 +304,9 @@ public partial class Player : Character
 
 		// WASD -> a direction. Right = (1, 0), up-left = (-0.7, -0.7), nothing held = (0, 0).
 		Vector2 direction = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+
+		if (Input.IsActionJustPressed("decoy"))
+			TryDecoy();
 
 		if (Input.IsActionJustPressed("blink"))
 			TryBlink();
@@ -363,6 +390,37 @@ public partial class Player : Character
 
 		if (Input.IsActionJustPressed("execute"))
 			StartExecution();
+	}
+
+	// Projects a walking holographic decoy toward `aimDirection` (or the mouse cursor). Used by V and the skill wheel.
+	public bool TryDecoy(Vector2? aimDirection = null)
+	{
+		if (IsDead || DecoyWait > 0f || DecoyUp || Dodging || _shield != null)
+			return false;
+		Vector2 aim;
+		if (aimDirection is Vector2 forced && forced.LengthSquared() > 0.0001f)
+		{
+			aim = forced.Normalized();
+		}
+		else
+		{
+			Vector2 toMouse = GetGlobalMousePosition() - GlobalPosition;
+			aim = toMouse.LengthSquared() < 4f ? Vector2.Right.Rotated(Visual.Rotation) : toMouse.Normalized();
+		}
+
+		Decoy decoy = Decoy.Spawn(this, GlobalPosition, aim, Look, Gun.Data, DecoySpeed, DecoyDuration, DecoyDazeRadius, DecoyDazeTime);
+		ActiveDecoy = decoy;
+		decoy.Ended += () =>
+		{
+			if (ActiveDecoy == decoy)
+				ActiveDecoy = null;
+			DecoyWait = DevSettings.Current.NoCooldowns ? 0f : DecoyCooldown;
+		};
+		_decoySound.PitchScale = (float)GD.RandRange(0.96, 1.04);
+		_decoySound.Play();
+		Act(BarrierPose); // crisp cast gesture matching whatever weapon is in hand
+		ShakeCamera.Shake(0.6f);
+		return true;
 	}
 
 	// Raises the 1-hit barrier sphere if ready. Used by both the Q hotkey and the skill wheel.
