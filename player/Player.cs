@@ -191,10 +191,15 @@ public partial class Player : Character
 			Act(DashPose(off <= Mathf.Pi / 4f ? "f" : off >= Mathf.Pi * 3f / 4f ? "b" : way.Y > 0f ? "r" : "l"));
 		}
 
-		// Dashing: straight on at full burst. Otherwise ease toward full speed in that direction, or ease to a stop.
+		// Dashing: straight on at full burst. Lunging with a melee combo: propelled toward where you swung.
+		// Otherwise ease toward full speed in the movement direction, or ease to a stop.
 		Vector2 target = direction * MaxSpeed * (_shield != null ? ShieldSpeed : 1f);
 		float rate = direction == Vector2.Zero ? Friction : Acceleration;
-		Velocity = Dodging ? _dashDirection * DashSpeed : Velocity.MoveToward(target, rate * dt);
+		Velocity = Dodging
+			? _dashDirection * DashSpeed
+			: AttackLunging
+				? AttackLungeVelocity
+				: Velocity.MoveToward(target, rate * dt);
 
 		// Move by Velocity, sliding along walls instead of sticking to them.
 		MoveAndSlide();
@@ -362,7 +367,10 @@ public partial class Player : Character
 			Act("choke");
 		}
 		if (_finisher is { FinishBlows: 0 })
-			Act("fin_knife"); // the whole cut, timed to CutAt and CutTime
+		{
+			string finisherName = "fin_" + _finisher.Name.ToLowerInvariant();
+			Act(Look != null && Look.HasAnimation(finisherName) ? finisherName : "fin_knife"); // timed to CutAt and CutTime
+		}
 	}
 
 	// Pick the nearest downed enemy in reach up off the floor and hold him in front of you.

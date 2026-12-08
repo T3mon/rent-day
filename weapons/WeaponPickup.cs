@@ -21,9 +21,17 @@ public partial class WeaponPickup : CharacterBody2D
 
 	private Sprite2D _look;
 	private Sprite2D _shadow;
+	private AnimatedSprite2D _planted; // upright first-spawn animation in the floor (e.g. katana with fluttering red ribbon)
 	private AudioStreamPlayer2D _hitSound; // the weapon's hit sound for being thrown into an enemy (knife, bat)
 	private float _spin;
 	private bool _thrown;
+	private bool _launched; // true once dropped or thrown, so only a freshly placed floor pickup stands planted upright
+	private Enemy _embeddedIn; // when a thrown katana impales an enemy, it sticks out of him and follows his body
+	private float _embedAngle; // base angle the buried hilt points along
+	private float _embedAge;   // seconds since impact, drives the metallic twang/wobble
+
+	// True while this pickup is buried inside a killed enemy's torso.
+	public bool IsEmbedded => _embeddedIn != null;
 
 	// Lying still (or nearly), so it can be picked up.
 	public bool IsLying => Velocity.Length() < 60f && !IsQueuedForDeletion();
@@ -63,11 +71,34 @@ public partial class WeaponPickup : CharacterBody2D
 		_look.Texture = Data?.FloorLook;
 		_shadow.Texture = Data?.FloorLook;
 		_look.Rotation = _shadow.Rotation = GD.Randf() * Mathf.Tau;
+
+		// Freshly placed in a level (never dropped or thrown yet): stand upright in the floor if this weapon has a PlantedLook.
+		if (!_launched && Data?.PlantedLook != null)
+		{
+			_look.Visible = false;
+			_shadow.Visible = false;
+			_planted = new AnimatedSprite2D
+			{
+				SpriteFrames = Data.PlantedLook,
+				Position = new Vector2(0f, -11f), // base crack sits at the pickup's spot; hilt and ribbon rise above it
+				ZIndex = 1,
+			};
+			AddChild(_planted);
+			_planted.Play("idle");
+		}
 	}
 
 	// Sends the gun sliding. thrown = true makes it dangerous to enemies.
 	public void Launch(Vector2 velocity, bool thrown)
 	{
+		_launched = true;
+		if (_planted != null)
+		{
+			_planted.QueueFree();
+			_planted = null;
+			_look.Visible = true;
+			_shadow.Visible = true;
+		}
 		Velocity = velocity;
 		_thrown = thrown;
 		_spin = thrown ? 28f : (float)GD.RandRange(-10.0, 10.0);
@@ -75,6 +106,22 @@ public partial class WeaponPickup : CharacterBody2D
 
 	public override void _PhysicsProcess(double delta)
 	{
+		if (_embeddedIn != null)
+		{
+			// Stay pinned to the impaled enemy's torso as he drops to his knees, collapses and skids,
+			// with a brief metallic twang wobble right after impact.
+			if (IsInstanceValid(_embeddedIn))
+			{
+				GlobalPosition = _embeddedIn.CorpseCenter;
+				_embedAge += (float)delta;
+				float decay = Mathf.Max(0f, 1f - _embedAge / 0.45f);
+				float wobble = Mathf.Sin(_embedAge * 58f) * 0.22f * decay * decay;
+				_look.Rotation = _shadow.Rotation = _embedAngle + wobble;
+			}
+			else
+				_embeddedIn = null;
+			return;
+		}
 		if (Velocity == Vector2.Zero)
 			return;
 
@@ -93,14 +140,40 @@ public partial class WeaponPickup : CharacterBody2D
 					enemy.Fend(Velocity.Normalized(), lower: true); // off a shield: knocked aside for a moment
 				else if (!enemy.KnockProof)
 				{
+					Vector2 hitDirection = Velocity.Normalized();
+					bool embeds = Data.KillsWhenThrown && !string.IsNullOrEmpty(Data.ThrowKillAnimation);
 					if (Data.KillsWhenThrown)
-						enemy.Die(Velocity.Normalized());
+						enemy.Die(hitDirection, deathAnimation: Data.ThrowKillAnimation);
 					else
-						enemy.KnockDown(Velocity.Normalized());
+						enemy.KnockDown(hitDirection);
 					_hitSound.Stream = Data.ThrownHitSound ?? Data.HitSound;
 					if (_hitSound.Stream != null) // guns have none: the enemy's body fall is the sound
 						_hitSound.Play();
-					ShakeCamera.Shake(1.3f);
+					ShakeCamera.Shake(embeds ? 2.0f : 1.3f);
+					if (embeds && enemy.IsDead)
+					{
+						// Bury the blade into the enemy's chest: swap to the hilt-only StuckLook with a raised
+						// shadow and an initial twang wobble so it reads as plunged in, not laid flat on top.
+						_embeddedIn = enemy;
+						_thrown = false;
+						Velocity = Vector2.Zero;
+						_spin = 0f;
+						_embedAngle = hitDirection.Angle();
+						_embedAge = 0f;
+						if (Data.StuckLook != null)
+						{
+							_look.Texture = Data.StuckLook;
+							_shadow.Texture = Data.StuckLook;
+							// Offset so the entry wound sits on his chest while the hilt sticks out into the air.
+							_look.Offset = new Vector2(-4f, 0f);
+							_shadow.Offset = new Vector2(-4f, 0f);
+							_shadow.Position = new Vector2(2.5f, 3.5f);
+						}
+						_look.Rotation = _shadow.Rotation = _embedAngle;
+						ZIndex = 3; // drawn above the lying corpse (z 2) so the buried hilt is clearly visible
+						GlobalPosition = enemy.CorpseCenter;
+						return;
+					}
 				}
 				else
 					enemy.Shrug();

@@ -54,6 +54,7 @@ public partial class TestRunner : SceneTree
 		await DrinkerThrows();
 		await DeathScreenShows();
 		await RewindPlaysBack();
+		await KatanaComboAndThrowKill();
 	}
 
 	private async Task Frames(int n)
@@ -290,6 +291,98 @@ public partial class TestRunner : SceneTree
 			problems.Add("the rewind is still up after its last beat");
 		Check("R plays the try back over the fresh floor, which nothing holds up", problems);
 		CurrentScene.Free();
+		await Frames(1);
+	}
+
+	// Katana: 3-hit combo chains swing -> dash-slash -> 360-degree lunge, hits at 2x knife reach,
+	// and a straight throw kills with the detailed lie_katana_throw animation.
+	private async Task KatanaComboAndThrowKill()
+	{
+		var world = new Node2D();
+		Root.AddChild(world);
+		CurrentScene = world;
+		LevelGrid.Build(world, new Rect2(-400f, -400f, 1200f, 800f));
+		DevSettings.Current.EnemiesSeeYou = false;
+		DevSettings.Current.EnemiesShoot = false;
+
+		var katana = GD.Load<WeaponData>("res://weapons/katana.tres");
+		var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+		world.AddChild(player);
+		player.Equip(katana, 0);
+		await Frames(2);
+
+		Vector2 aimDirection = Vector2.Right.Rotated(player.GetNode<Node2D>("Visual").GlobalRotation);
+		var reachTarget = GD.Load<PackedScene>("res://enemies/enemy.tscn").Instantiate<Enemy>();
+		world.AddChild(reachTarget);
+		reachTarget.GlobalPosition = player.GlobalPosition + aimDirection * 60f; // beyond knife's 35 px reach, inside katana's 70 px
+
+		var throwTarget = GD.Load<PackedScene>("res://enemies/enemy.tscn").Instantiate<Enemy>();
+		world.AddChild(throwTarget);
+		throwTarget.GlobalPosition = player.GlobalPosition - aimDirection * 180f;
+
+		await Frames(2);
+		var problems = new List<string>();
+		var bodySprite = player.GetNode<AnimatedSprite2D>("Visual/Alive/Sprite");
+
+		// Hit 1: cleave + forward lunge + kills target at 60 px
+		Vector2 beforeHit1 = player.GlobalPosition;
+		if (!player.TrySwing())
+			problems.Add("katana Hit 1 didn't start");
+		if (bodySprite.Animation != "katana_swing")
+			problems.Add($"Hit 1 played {bodySprite.Animation}, not katana_swing");
+		await Frames(14);
+		if (player.GlobalPosition.DistanceTo(beforeHit1) < 8f)
+			problems.Add("katana Hit 1 didn't lunge forward");
+		if (!reachTarget.IsDead)
+			problems.Add("katana Hit 1 didn't reach enemy at 60 px");
+
+		// Wait out 0.7 s cooldown (42 ticks at 60 fps) then chain Hit 2 (dash-slash) and Hit 3 (360 lunge)
+		await Frames(32);
+		Vector2 beforeHit2 = player.GlobalPosition;
+		if (!player.TrySwing())
+			problems.Add("katana Hit 2 didn't start after cooldown");
+		if (bodySprite.Animation != "katana_swing_2")
+			problems.Add($"Hit 2 played {bodySprite.Animation}, not katana_swing_2");
+		await Frames(14);
+		if (player.GlobalPosition.DistanceTo(beforeHit2) < 16f)
+			problems.Add("katana Hit 2 dash-slash didn't surge forward");
+
+		await Frames(32);
+		if (!player.TrySwing())
+			problems.Add("katana Hit 3 didn't start after cooldown");
+		if (bodySprite.Animation != "katana_swing_3")
+			problems.Add($"Hit 3 played {bodySprite.Animation}, not katana_swing_3");
+
+		// Freshly placed katana pickup stands planted upright with its animated red ribbon until picked up
+		var plantedKatana = GD.Load<PackedScene>("res://weapons/pickup.tscn").Instantiate<WeaponPickup>();
+		plantedKatana.Data = katana;
+		world.AddChild(plantedKatana);
+		plantedKatana.GlobalPosition = player.GlobalPosition + Vector2.Up * 80f;
+		await Frames(2);
+		AnimatedSprite2D plantedSprite = plantedKatana.GetChildren().OfType<AnimatedSprite2D>().FirstOrDefault();
+		if (plantedSprite == null || !plantedSprite.IsPlaying() || plantedSprite.Animation != "idle")
+			problems.Add("first-spawn katana didn't play its planted floor animation");
+
+		// Straight throw kills throwTarget and plays the detailed lie_katana_throw animation
+		var thrownKatana = GD.Load<PackedScene>("res://weapons/pickup.tscn").Instantiate<WeaponPickup>();
+		thrownKatana.Data = katana;
+		world.AddChild(thrownKatana);
+		thrownKatana.GlobalPosition = throwTarget.GlobalPosition + Vector2.Left * 50f;
+		thrownKatana.Launch(Vector2.Right * 600f, thrown: true);
+		await Frames(12);
+		if (!throwTarget.IsDead)
+			problems.Add("thrown katana didn't kill the enemy");
+		else
+		{
+			var corpseBody = throwTarget.GetNode<AnimatedSprite2D>("Visual/Corpse/Body");
+			if (corpseBody.Animation != "lie_katana_throw")
+				problems.Add($"thrown katana kill played {corpseBody.Animation}, not lie_katana_throw");
+			if (thrownKatana.Velocity != Vector2.Zero || thrownKatana.GlobalPosition.DistanceTo(throwTarget.CorpseCenter) > 2f)
+				problems.Add("thrown katana didn't stick in the killed enemy");
+		}
+
+		Check("katana 3-hit lunge combo, 2x reach, and detailed throw-kill animation work", problems);
+		world.Free();
 		await Frames(1);
 	}
 

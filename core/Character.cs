@@ -68,6 +68,10 @@ public partial class Character : CharacterBody2D
 	private AnimatedSprite2D _corpseBody;
 	private float[] _slide;   // a dying animation's slide along the hit, per frame (null: not sliding, or done)
 	private float _smearedTo; // how far along it goo is painted
+	private float _lastSlide; // furthest slide offset reached, so an embedded weapon stays pinned to the body
+
+	// Where the lying body's center sits right now (follows any dying-animation slide).
+	public Vector2 CorpseCenter => GlobalPosition + _corpseBody.GlobalTransform.X.Normalized() * _lastSlide;
 	private AnimatedSprite2D _legs;
 	private Node2D _alive;
 	private Node2D _corpse;
@@ -122,9 +126,14 @@ public partial class Character : CharacterBody2D
 		ResetSwing();
 	}
 
-	// Picks up a gun lying on the floor.
+	// Picks up a gun lying on the floor (or yanks an embedded katana back out of a corpse).
 	public void PickUp(WeaponPickup pickup)
 	{
+		if (pickup.IsEmbedded)
+		{
+			GooCanvas.Spray(pickup.GlobalPosition, (GlobalPosition - pickup.GlobalPosition).Normalized(), 6, 0.9f, 50f, 150f);
+			ShakeCamera.Shake(0.8f);
+		}
 		Equip(pickup.Data, pickup.Ammo, playSound: true);
 		pickup.QueueFree();
 		_dip = 1f; // reaching down for it
@@ -213,8 +222,9 @@ public partial class Character : CharacterBody2D
 	}
 
 	// hitDirection is the way the bullet was flying. Not lethal: knocked out cold for good
-	// (choked out), so no goo and no blood, he just slumps.
-	public void Die(Vector2 hitDirection, bool lethal = true)
+	// (choked out), so no goo and no blood, he just slumps. deathAnimation, when given and present on
+	// this character's SpriteFrames, plays instead of the usual fall (used by thrown katana kills).
+	public void Die(Vector2 hitDirection, bool lethal = true, string deathAnimation = null)
 	{
 		if (IsDead || this is Player { Dodging: true } || (this is Player && DevSettings.Current.GodMode)) // testing: you can't die
 			return;
@@ -231,8 +241,8 @@ public partial class Character : CharacterBody2D
 
 		// Already on the floor: he stays as he lies (slumped against a wall, he slumps over).
 		// Standing: he falls the way the bullet was going, into a random death pose (sometimes
-		// mirrored); choked out, face down. A look with dying animations (die_*: the player's) plays
-		// one of those instead, unless a wall is in the way of its slide (walls would hide him).
+		// mirrored); choked out, face down. A custom throw-kill animation or a look with dying
+		// animations (die_*: the player's) plays instead, unless a wall is in the way of its slide.
 		_corpseBody.Rotation = 0f;
 		if (_slumped)
 			ShowOnFloor("lie_dead_lean");
@@ -243,12 +253,20 @@ public partial class Character : CharacterBody2D
 			_deadPose = lethal ? GD.RandRange(0, _corpseBody.SpriteFrames.GetFrameCount("lie_dead") - 1) : DeadFaceDown;
 			_corpseBody.FlipV = GD.Randf() < 0.5f;
 			Visual.Rotation = hitDirection.Angle();
-			bool room = !LevelGrid.WallBetween(GlobalPosition, GlobalPosition + hitDirection.Normalized() * DyingReach);
-			string[] dying = lethal && room ? System.Array.FindAll(_corpseBody.SpriteFrames.GetAnimationNames(), a => a.StartsWith("die_")) : [];
-			ShowOnFloor(dying.Length > 0 ? dying[GD.RandRange(0, dying.Length - 1)] : "lie_fall");
-			if (dying.Length > 0)
+			_lastSlide = 0f;
+			string chosen = null;
+			if (lethal && !string.IsNullOrEmpty(deathAnimation) && _corpseBody.SpriteFrames.HasAnimation(deathAnimation))
+				chosen = deathAnimation;
+			else if (lethal && !LevelGrid.WallBetween(GlobalPosition, GlobalPosition + hitDirection.Normalized() * DyingReach))
 			{
-				_slide = _corpseBody.SpriteFrames.GetMeta("slide_" + _corpseBody.Animation).AsFloat32Array();
+				string[] dying = System.Array.FindAll(_corpseBody.SpriteFrames.GetAnimationNames(), a => a.StartsWith("die_"));
+				if (dying.Length > 0)
+					chosen = dying[GD.RandRange(0, dying.Length - 1)];
+			}
+			ShowOnFloor(chosen ?? "lie_fall");
+			if (chosen != null && _corpseBody.SpriteFrames.HasMeta("slide_" + chosen))
+			{
+				_slide = _corpseBody.SpriteFrames.GetMeta("slide_" + chosen).AsFloat32Array();
 				_smearedTo = 0f;
 			}
 		}
@@ -259,8 +277,8 @@ public partial class Character : CharacterBody2D
 		if (lethal)
 			GooCanvas.Bleed(GlobalPosition, hitDirection, pool: _slide == null); // a sliding body pools where it stops
 
-		// The body is knocked back a little in the direction of the shot (not into the wall he sits against).
-		if (!_slumped)
+		// The body is knocked back a little in the direction of the shot (not into a wall right behind him).
+		if (!_slumped && !LevelGrid.WallBetween(GlobalPosition, GlobalPosition + hitDirection.Normalized() * 14f))
 		{
 			CreateTween()
 				.TweenProperty(this, "global_position", GlobalPosition + hitDirection * 8f, 0.2)
@@ -406,6 +424,7 @@ public partial class Character : CharacterBody2D
 			return;
 		Vector2 along = _corpseBody.GlobalTransform.X.Normalized();
 		float slid = _slide[_corpseBody.Frame];
+		_lastSlide = slid;
 		Vector2 at = _corpseBody.GlobalPosition + along * slid;
 		if (slid - _smearedTo >= 2f)
 		{

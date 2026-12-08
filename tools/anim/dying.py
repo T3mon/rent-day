@@ -244,8 +244,122 @@ def die_one_arm(ch):
     return tween(keys, parts_draw(on_back(ch)), PARTS, jerk, lambda s: s['bx'])
 
 
+def die_katana_throw(ch):
+    """Detailed high-frame throw-kill animation played on anyone killed by a thrown katana:
+    impact shock + slash flash -> drops to knees & grabs the buried hilt trying to pull it out ->
+    strength gives out & collapses with a chest wound stain -> weak final reach toward the hilt."""
+    FLASH_WARM = (255, 246, 214, 255)
+    FLASH_PINK = (255, 42, 109, 255)
+    WOUND_DARK = (95, 12, 52, 255)
+    WOUND_BLOOD = (232, 34, 108, 255)
+    STATE = dict(stage='hit', x=0.0, y=0.0, rot=0.0, shear=0.0, turn=0.0,
+                 rh=(-4.0, 14.0), lh=(-4.0, -14.0), flash=0.0, kneel=0.0, wound=0.0,
+                 torso=15.0, head=11.0, spread=5.5, kick=0.0,
+                 arm_r=(14.0, 12.0), arm_l=(12.0, -12.0), trail=False, trail_from=0.0)
+
+    def paint_wound(out, cx, cy, radius):
+        """Paints an organic crimson-pink chest wound stain right where the katana is buried."""
+        if radius < 0.8:
+            return
+        r_int = int(math.ceil(radius)) + 1
+        for dy in range(-r_int, r_int + 1):
+            for dx in range(-r_int, r_int + 1):
+                d = math.hypot(dx * 0.85, dy)
+                if d <= radius:
+                    px_x, px_y = int(cx + dx), int(cy + dy)
+                    if 0 <= px_x < N and 0 <= px_y < N and out[px_y][px_x][3]:
+                        out[px_y][px_x] = WOUND_DARK if d < radius * 0.45 else WOUND_BLOOD
+
+    def draw(s):
+        out = canvas()
+        x, y = s['x'], s['y']
+        if s['trail']:
+            for sy in (-4, 4):
+                streak(out, s['trail_from'], x - 6, 0.7, sy, SCUFF)
+        if s['stage'] == 'hit':
+            # Kneeling/staggering legs fold under him as he drops to his knees grabbing the hilt
+            k = s['kneel']
+            legs = None
+            if k > 0.15:
+                legs = (((-2, 4), (-9 * k, 5.5)), ((-2, -4), (-9 * k, -5.5)))
+            elif s['x'] > 2.5:
+                legs = (((-1, 4), (-6, 6)), ((-1, -4), (6, -6)))
+            pose = dict(
+                body=(0.0, 0.0),
+                head=(-1.5 if s['flash'] > 0 else 0.8 * k, 0.0),
+                shear=s['shear'],
+                turn=s['turn'],
+                rh=s['rh'],
+                lh=s['lh'],
+                hands_top=s['rh'][0] > 1.0,
+                legs=legs,
+            )
+            put(out, an.render(ch, pose), s['rot'], x, y)
+            paint_wound(out, M + x, M + y, s['wound'])
+            if s['flash'] > 0.05:
+                # Bright golden-pink pierce flash + directional exit spray burst
+                span = int(15 * s['flash'])
+                for i in range(-span, span + 1):
+                    fx = int(M + x + i)
+                    fy = int(M + y + i * 0.35)
+                    for dy, col in ((-1, FLASH_PINK), (0, FLASH_WARM), (1, FLASH_PINK)):
+                        if 0 <= fx < N and 0 <= fy + dy < N:
+                            out[fy + dy][fx] = col
+        else:
+            # Collapsed on the floor, skidding along +x, wound stain on chest, one hand near the hilt
+            sp, k = s['spread'], s['kick']
+            legs = ((-8, 3.5, -19 - 3 * k, sp - (sp - 4) * k), (-8, -3.5, -18, -sp))
+            body_frame = an.lying(ch, torso_len=round(s['torso']), head_x=round(s['head']),
+                                  legs=legs, hands=(s['arm_r'], s['arm_l']), back=True)
+            put(out, body_frame, math.pi + s['rot'], x, y)
+            paint_wound(out, M + x, M + y, s['wound'])
+        return out
+
+    R = math.radians
+    keys = [
+        # 1. Impact shock & bright pierce flash
+        ({'stage': 'hit', 'x': 1.0, 'shear': -2.8, 'turn': -0.35, 'rh': (-6.0, 15.0), 'lh': (-6.0, -15.0), 'flash': 1.0, 'wound': 1.5}, 35),
+        ({'x': 4.5, 'shear': -3.2, 'turn': -0.5, 'rh': (-8.0, 16.0), 'lh': (-8.0, -16.0), 'flash': 0.85, 'wound': 2.2}, 35),
+        ({'x': 6.5, 'shear': -1.5, 'turn': -0.2, 'rh': (0.0, 10.0), 'lh': (0.0, -10.0), 'flash': 0.35, 'wound': 2.6}, 40),
+        # 2. Drops to his knees and BOTH hands grab the buried katana hilt in his chest, straining twice!
+        ({'x': 8.0, 'y': -0.5, 'rot': R(-6), 'shear': 1.2, 'turn': 0.15, 'kneel': 0.5, 'rh': (3.5, 2.5), 'lh': (3.5, -2.5), 'flash': 0.0, 'wound': 3.0}, 85),
+        ({'x': 8.5, 'y': 0.5, 'rot': R(4), 'shear': -1.6, 'turn': -0.25, 'kneel': 1.0, 'rh': (1.5, 2.0), 'lh': (1.5, -2.0), 'wound': 3.3}, 90),  # yank 1
+        ({'x': 9.0, 'y': -0.8, 'rot': R(-8), 'shear': 1.8, 'turn': 0.25, 'kneel': 1.0, 'rh': (4.5, 2.5), 'lh': (4.5, -2.5), 'wound': 3.6}, 90),
+        ({'x': 9.5, 'y': 0.8, 'rot': R(8), 'shear': -2.0, 'turn': -0.3, 'kneel': 1.0, 'rh': (1.0, 2.0), 'lh': (1.0, -2.0), 'wound': 3.9}, 95),   # yank 2
+        # Shuddering as his strength gives out
+    ]
+    keys += shudder({'x': 9.8, 'shear': -1.2, 'rot': R(10)}, {'x': 9.4, 'shear': 1.0, 'rot': R(5)}, 3, ms=35)
+    keys += [
+        # 3. Left hand slips off the hilt, body pitches onto his back and skids along +x
+        ({'x': 12.0, 'y': 1.0, 'rot': R(14), 'shear': 0.8, 'turn': 0.3, 'kneel': 0.6, 'rh': (3.0, 3.0), 'lh': (-2.0, -13.0), 'wound': 4.1}, 80),
+        ({'stage': 'back', 'x': 15.0, 'y': 0.5, 'rot': R(10), 'torso': 14.0, 'head': 10.5, 'spread': 6.0,
+          'arm_r': (3.0, 5.0), 'arm_l': (8.0, -14.0), 'trail': True, 'trail_from': 7.0, 'wound': 4.3}, 115),
+        ({'x': 21.0, 'y': 0.0, 'rot': R(5), 'torso': 16.0, 'head': 12.5, 'spread': 10.5,
+          'arm_r': (4.0, 6.0), 'arm_l': (13.0, -15.0), 'wound': 4.5}, 145),
+    ]
+    # Skid shudder to a stop
+    keys += shudder({'x': 21.8, 'head': 13.4, 'rot': R(7)}, {'x': 21.0, 'head': 12.5, 'rot': R(5)}, 3, ms=35)
+    # 4. One last weak reach of his right hand toward the hilt, leg jerk, then total stillness
+    keys += [
+        ({}, 130),
+        ({'kick': 1.0, 'arm_r': (1.5, 3.5), 'head': 11.5}, 80),
+        ({'kick': 0.2, 'arm_r': (6.5, 9.0), 'head': 12.5}, 120),
+        ({'kick': 0.6, 'arm_r': (9.0, 12.0), 'arm_l': (11.0, -14.0)}, 70),
+        ({'kick': 0.0, 'arm_r': (10.5, 13.5), 'arm_l': (12.0, -15.0), 'spread': 11.5}, 140),
+    ]
+    keys += shudder({'arm_r': (9.5, 13.0), 'head': 13.2}, {'arm_r': (10.5, 13.5), 'head': 12.5}, 4, ms=35)
+    keys += [({}, 400)]
+    return tween(keys, draw, STATE, jerk, lambda s: s['x'])
+
+
 def animations(ch):
     """{name: (frames, milliseconds per frame, frame size, slide per frame)}"""
     return {name: (frames, ms, N, slide) for name, make in
             (('die_kick', die_kick), ('die_crawl', die_crawl), ('die_one_arm', die_one_arm))
             for frames, ms, slide in [make(ch)]}
+
+
+def throw_kill_animations(ch):
+    """Detailed throw-kill death animations shared by every humanoid character (enemies and player)."""
+    frames, ms, slide = die_katana_throw(ch)
+    return {'lie_katana_throw': (frames, ms, N, slide)}

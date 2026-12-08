@@ -37,6 +37,7 @@ def build(name):
         anims[key] = ([an.render(ch, p) for p, ms in frames], [ms for p, ms in frames], 72)
     for key, frames in an.lying_animations().items():
         anims['lie_' + key] = ([an.lying_frame(ch, spec) for spec, ms in frames], [ms for spec, ms in frames], 72)
+    anims.update(dying.throw_kill_animations(ch))
     if name in DYING:
         anims.update(dying.animations(ch))
     legs = pp.walk_legs(ch)
@@ -88,9 +89,9 @@ def _uid(path):
     return m and m.group(1)
 
 
-LOOPS = {'idle', 'walk', 'gun_idle', 'gun_walk', 'bat_idle', 'bat_walk', 'knife_idle', 'knife_walk', 'choke',
-         'shield', 'gun_shield', 'bat_shield', 'knife_shield', 'held',
-         'smoke', 'phone', 'hide', 'sit', 'lean', 'talk', 'lie_slump', 'look', 'gun_look', 'bat_look', 'knife_look'}
+LOOPS = {'idle', 'walk', 'gun_idle', 'gun_walk', 'bat_idle', 'bat_walk', 'knife_idle', 'knife_walk', 'katana_idle', 'katana_walk', 'choke',
+         'shield', 'gun_shield', 'bat_shield', 'knife_shield', 'katana_shield', 'held',
+         'smoke', 'phone', 'hide', 'sit', 'lean', 'talk', 'lie_slump', 'look', 'gun_look', 'bat_look', 'knife_look', 'katana_look'}
 
 def _build_stats(name):
     anims = build(name)
