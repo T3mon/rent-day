@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://c23txri3vyk4e"]
+
+[ext_resource type="Script" uid="uid://bsqyeexacgudx" path="res://weapons/WeaponData.cs" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://c0yjbj1dy83o8" path="res://weapons/katana.png" id="2_look"]
+[ext_resource type="Texture2D" uid="uid://dh4v6fao5q88q" path="res://weapons/katana_floor.png" id="3_floor"]
+[ext_resource type="Texture2D" uid="uid://d2dt22ceg46g3" path="res://weapons/katana_stuck.png" id="4_stuck"]
+[ext_resource type="SpriteFrames" path="res://weapons/katana_planted.tres" id="5_planted"]
+[ext_resource type="AudioStream" uid="uid://b3v067xwplx75" path="res://audio/melee/knife_hit.wav" id="hit"]
+[ext_resource type="AudioStream" path="res://audio/melee/swoosh.tres" id="swing"]
+[ext_resource type="AudioStream" uid="uid://btt6btsjd7hy0" path="res://audio/melee/knife_throw.wav" id="throw_hit"]
+
+[resource]
+script = ExtResource("1_script")
+Name = "Katana"
+Look = ExtResource("2_look")
+FloorLook = ExtResource("3_floor")
+StuckLook = ExtResource("4_stuck")
+PlantedLook = ExtResource("5_planted")
+HoldOffset = Vector2(9, 0)
+Ammo = 0
+Cooldown = 0.7
+EnemyCooldown = 0.9
+Melee = true
+SwingTime = 0.24
+Reach = 70.0
+KillsWhenThrown = true
+ThrownHitSound = ExtResource("throw_hit")
+HitSound = ExtResource("hit")
+ComboSteps = 3
+ComboWindow = 1.1
+LungeSpeed = 230.0
+DashSwingSpeed = 540.0
+SpinLungeSpeed = 260.0
+LungeTime = 0.21
+ThrowKillAnimation = "lie_katana_throw"
+Shake = 1.2
+ShotSound = ExtResource("swing")

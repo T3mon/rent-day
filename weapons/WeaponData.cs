@@ -13,6 +13,8 @@ public partial class WeaponData : Resource
 	[Export] public string Name = "Pistol";      // a melee weapon's animations are named after it (bat_swing...), see tools/anim
 	[Export] public Texture2D Look;              // drawn in the hand
 	[Export] public Texture2D FloorLook;         // drawn on the floor, seen from the side, the same size as in hand
+	[Export] public Texture2D StuckLook;         // drawn when impaled in an enemy: only the hilt and wound show, so it looks buried, not laid on top
+	[Export] public SpriteFrames PlantedLook;    // optional looping animation when first placed upright in the floor before being picked up
 	[Export] public Vector2 HoldOffset;          // where the picture's centre sits, measured from the hand
 	[Export] public Vector2 Muzzle;              // where bullets come out, measured from the hand
 
@@ -35,7 +37,14 @@ public partial class WeaponData : Resource
 	[Export] public bool KillsWhenThrown;        // thrown, it kills instead of knocking down (knife)
 	[Export] public AudioStream ThrownHitSound;  // thrown into an enemy (knife); empty = its HitSound (bat), or none (guns)
 	[Export] public AudioStream HitSound;        // when a swing connects
-	[Export] public int FinishBlows;             // finishing a downed enemy with it: clicks, one blow each (bat 3); 0 = one slow cut on its own (knife)
+	[Export] public int FinishBlows;             // finishing a downed enemy with it: clicks, one blow each (bat 3); 0 = one slow cut on its own (knife, katana)
+	[Export] public int ComboSteps = 1;          // swings that chain together (katana 3: cleave -> dash-slash -> 360 cyclone); 1 = single swing
+	[Export] public float ComboWindow = 0f;      // seconds after cooldown before the combo resets back to the first swing
+	[Export] public float LungeSpeed = 0f;       // Hit 1: forward burst in the attack direction, pixels per second
+	[Export] public float DashSwingSpeed = 0f;   // Hit 2: fast dash-slash burst in the attack direction, pixels per second
+	[Export] public float SpinLungeSpeed = 0f;   // Hit 3: forward burst during the 360-degree circular swing, pixels per second
+	[Export] public float LungeTime = 0f;        // seconds each attack's forward momentum lasts
+	[Export] public string ThrowKillAnimation = ""; // lying animation played on an enemy killed by throwing this weapon; empty = normal fall
 
 	[ExportGroup("Feel")]
 	[Export] public float Shake = 1f;            // screen shake per shot or melee hit, in pixels (yours only)

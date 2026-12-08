@@ -20,7 +20,7 @@ def weapon_px(name):
 
 RH, LH = (1, 10.5), (1, -10.5)       # resting hands: right (+y), left (-y)
 R_SHOULDER, L_SHOULDER = (-1.5, 8.5), (-1.5, -8.5)
-HOLD = {'bat': 7.5, 'knife': 3.5}    # the picture's centre is this far up the weapon from the hand
+HOLD = {'bat': 7.5, 'knife': 3.5, 'katana': 9.0}  # the picture's centre is this far up the weapon from the hand
 
 
 def lerp(a, b, t):
@@ -62,8 +62,13 @@ def draw_weapon(canvas, name, grip, angle, length=1.0):
 
 
 def draw_smear(canvas, smear):
-    """A pale arc behind a fast swing: (centre, inner radius, outer radius, from angle, to angle) in degrees."""
-    (cx, cy), r0, r1, a0, a1 = smear
+    """A pale arc behind a fast swing: (centre, inner radius, outer radius, from angle, to angle[, colors]) in degrees.
+    Optional colors is (outer_rgba, inner_rgba); omitted keeps the default pale white/silver arc."""
+    if len(smear) == 6:
+        (cx, cy), r0, r1, a0, a1, (outer_col, inner_col) = smear
+    else:
+        (cx, cy), r0, r1, a0, a1 = smear
+        outer_col, inner_col = (255, 252, 240, 255), (220, 220, 230, 255)
     lo, hi = min(a0, a1), max(a0, a1)
     for y in range(SIZE):
         for x in range(SIZE):
@@ -77,7 +82,7 @@ def draw_smear(canvas, smear):
                         k = (a_ - a0) / (a1 - a0) if a1 != a0 else 1
                         if k > 0.35 or (x + y) % 2 == 0:
                             if canvas[y][x][3] == 0:
-                                canvas[y][x] = (255, 252, 240, 255) if r > (r0 + r1) / 2 - 0.5 or k > 0.6 else (220, 220, 230, 255)
+                                canvas[y][x] = outer_col if r > (r0 + r1) / 2 - 0.5 or k > 0.6 else inner_col
                         break
 
 
@@ -137,6 +142,16 @@ def draw_item(canvas, item):
             for dx in range(-1, 1):
                 put(dx, dy, (40, 40, 48, 255))
         put(-2, -2, INK); put(1, -2, INK)
+    elif kind == 'thrust':
+        # Straight piercing thrust needle & speed streaks along +x: ('thrust', (start_x, y), length, width)
+        length, half_w = item[2], item[3]
+        for i in range(length):
+            frac = i / max(1, length - 1)
+            for dy in range(-half_w, half_w + 1):
+                if abs(dy) <= half_w * (1.0 - 0.65 * frac):
+                    if frac > 0.25 or (i + dy) % 2 == 0:
+                        col = (255, 250, 232, 255) if dy == 0 else ((255, 154, 74, 255) if abs(dy) == 1 else (255, 42, 109, 255))
+                        put(i, dy, col)
 
 
 def leg_parts(legs):
@@ -246,6 +261,198 @@ def knife_pose(e):
     lead = math.radians(-40) * (1 - 2 * e)             # the blade leads the hand
     grip = (math.cos(hands) * 12, math.sin(hands) * 12)
     return {'rh': grip, 'weapon': 'knife', 'wpos': grip, 'wang': hands + lead}
+
+
+def katana_pose(e, lift=0.0, radius=10.0):
+    """Two-handed heavy odachi swing: e 0 = coiled low at the right hip, 1 = swept across the left side."""
+    half = math.radians(110)
+    hands = half * (1 - 2 * e)
+    lead = math.radians(48) * (1 - 2 * e)
+    grip = (math.cos(hands) * radius, math.sin(hands) * radius)
+    ang = hands + lead
+    # Left hand grips lower on the long two-handed hilt behind the right hand.
+    off = (grip[0] - math.cos(ang) * 4.5, grip[1] - math.sin(ang) * 4.5)
+    return {'rh': grip, 'lh': off, 'weapon': 'katana', 'wpos': grip, 'wang': ang, 'wlen': 1.0 - lift}
+
+
+KATANA_WARM = ((255, 246, 214, 255), (255, 154, 74, 255))
+KATANA_HOT = ((255, 250, 230, 255), (255, 42, 109, 255))
+
+
+def katana_smear(a0, a1, r0=27, r1=33, center=(0, 0), colors=KATANA_WARM):
+    return (center, r0, r1, a0, a1, colors)
+
+
+def katana_combo():
+    """High-frame-count 3-hit odachi combo:
+    1. katana_swing   (24 frames): heavy shoulder-windup diagonal cleave with forward lunge
+    2. katana_swing_2 (24 frames): low crouched dash-slash rockets forward with rising cross-cut
+    3. katana_swing_3 (32 frames): full-body 360-degree circular cyclone lunge finisher"""
+    rest = katana_pose(0.0)
+
+    # --- Hit 1: Heavy diagonal cleave (24 frames, 460 ms) ---
+    swing1 = []
+    # Anticipation pullback over right shoulder (5 frames)
+    for e, sh, bx, ms in ((0.0, 0.0, 0.0, 18), (-0.04, -0.7, -0.5, 18), (-0.09, -1.4, -1.0, 20),
+                          (-0.14, -2.0, -1.5, 20), (-0.17, -2.3, -1.8, 22)):
+        p = katana_pose(e)
+        p.update({'shear': sh, 'body': (bx, 0.0), 'head': (bx * 0.7, 0.0), 'turn': -0.18 * abs(sh) / 2.3})
+        swing1.append((p, ms))
+    # Explosive right-to-left cleave with forward lunge and double-layered warm gold/amber smear (11 frames)
+    cleave_steps = (
+        (-0.04, 18, None, None),
+        (0.10, 16, (118, 82), (124, 92)),
+        (0.24, 16, (105, 48), (112, 58)),
+        (0.39, 16, (88, 12), (96, 22)),
+        (0.54, 16, (62, -26), (70, -14)),
+        (0.69, 16, (28, -64), (36, -50)),
+        (0.82, 16, (-10, -96), (0, -82)),
+        (0.93, 18, (-48, -118), (-36, -106)),
+        (1.01, 18, (-82, -126), None),
+        (1.05, 20, (-102, -128), None),
+        (1.06, 22, None, None),
+    )
+    for e, ms, outer_arc, inner_arc in cleave_steps:
+        p = katana_pose(e, radius=10.8)
+        lunge = math.sin(math.pi * max(0.0, min(1.0, e)))
+        p.update({
+            'shear': 2.6 * lunge,
+            'body': (2.4 * lunge, 0.0),
+            'head': (2.8 * lunge, 0.0),
+            'turn': 0.22 * (e - 0.5),
+            'legs': (((-1, 4), (-9 * lunge, 6)), ((-1, -4), (8 * lunge, -6))) if lunge > 0.25 else None,
+        })
+        smears = []
+        if outer_arc:
+            smears.append(katana_smear(outer_arc[0], outer_arc[1], 28, 34, (1, 0), KATANA_WARM))
+        if inner_arc:
+            smears.append(katana_smear(inner_arc[0], inner_arc[1], 22, 27, (1, 0), KATANA_HOT))
+        if smears:
+            p['smear'] = smears
+        swing1.append((p, ms))
+    # Weighted follow-through and recovery back to hip guard (8 frames)
+    end1 = katana_pose(1.04)
+    mid_lift = katana_pose(0.45, lift=0.45, radius=8.5)
+    mid_lift.update({'rh': (2, 2), 'lh': (1, -2.5), 'wpos': (2, 2), 'wang': math.radians(165)})
+    for frac, ms in ((0.15, 20), (0.35, 20), (0.65, 22), (0.95, 22)):
+        swing1.append((blend(end1, mid_lift, frac), ms))
+    for frac, ms in ((0.25, 22), (0.55, 22), (0.82, 24), (1.0, 24)):
+        swing1.append((blend(mid_lift, rest, frac), ms))
+
+    # --- Hit 2: Longer forward dash-thrust (24 frames, 440 ms) ---
+    swing2 = []
+    # Coiled low stance: blade pulled straight back at the right hip, tip aimed dead ahead (+x) (5 frames)
+    coil2 = {
+        'rh': (-3.5, 7.5), 'lh': (-8.0, 8.0), 'weapon': 'katana', 'wpos': (-3.5, 7.5),
+        'wang': math.radians(-4), 'wlen': 1.0, 'shear': -2.2, 'body': (-2.2, 0.0), 'head': (-1.6, 0.0),
+        'legs': (((-1, 4), (-7, 7)), ((-1, -4), (5, -7))),
+    }
+    for frac, ms in ((0.25, 16), (0.55, 16), (0.85, 18), (1.0, 18), (1.0, 18)):
+        swing2.append((blend(rest, coil2, frac), ms))
+
+    # Explosive forward dash-thrust: blade drives straight ahead (+x) with piercing needle & speed streaks (11 frames)
+    thrust_steps = (
+        (0.35, 16, 0, 0, 0.5),
+        (0.75, 16, 18, 1, 0.85),
+        (1.00, 16, 28, 2, 1.0),
+        (1.00, 16, 32, 2, 1.0),
+        (1.00, 16, 30, 2, 1.0),
+        (0.98, 16, 26, 2, 0.95),
+        (0.95, 18, 22, 1, 0.85),
+        (0.90, 18, 16, 1, 0.72),
+        (0.84, 18, 10, 1, 0.55),
+        (0.76, 18, 0, 0, 0.4),
+        (0.66, 20, 0, 0, 0.25),
+    )
+    for ext, ms, streak_len, streak_w, dash_k in thrust_steps:
+        rh_x = -3.5 + 17.0 * ext
+        rh_y = 7.5 - 5.5 * ext
+        lh_x = rh_x - 4.8
+        lh_y = rh_y + 0.5
+        items = []
+        if dash_k >= 0.65:
+            items.append(('puff', (-12, 3), 2))
+            items.append(('puff', (-15, -2), 1))
+        if streak_len > 0:
+            items.append(('thrust', (rh_x + 4, rh_y), streak_len, streak_w))
+        p = {
+            'rh': (rh_x, rh_y),
+            'lh': (lh_x, lh_y),
+            'weapon': 'katana',
+            'wpos': (rh_x, rh_y),
+            'wang': 0.0,
+            'wlen': 1.0,
+            'shear': 3.0 * dash_k,
+            'body': (3.8 * dash_k, 0.0),
+            'head': (4.2 * dash_k, 0.0),
+            'turn': 0.0,
+            'legs': (((-1, 4), (-15 * dash_k, 6)), ((-1, -4), (10 * dash_k, -8))),
+            'items': tuple(items),
+        }
+        swing2.append((p, ms))
+
+    # Hard front-foot brake and smooth draw back to hip guard ready for Hit 3 (8 frames)
+    brake2 = {
+        'rh': (7.0, 4.0), 'lh': (2.5, 4.5), 'weapon': 'katana', 'wpos': (7.0, 4.0),
+        'wang': math.radians(10), 'wlen': 1.0, 'shear': -1.0, 'body': (-0.8, 0.0), 'head': (-1.0, 0.0),
+        'legs': (((-1, 4), (10, 6)), ((-1, -4), (-6, -5))),
+        'items': (('puff', (11, 5), 2),),
+    }
+    end_thrust = swing2[-1][0]
+    for frac, ms in ((0.4, 18), (0.8, 20), (1.0, 22), (0.85, 20)):
+        swing2.append((blend(end_thrust, brake2, frac), ms))
+    for frac, ms in ((0.25, 20), (0.55, 22), (0.82, 22), (1.0, 24)):
+        swing2.append((blend(brake2, rest, frac), ms))
+
+    # --- Hit 3: Lunge in a circle — 360-degree cyclone finisher (32 frames, 580 ms) ---
+    swing3 = []
+    # Deep coil to the left before launching into the full spin (5 frames)
+    coil3 = katana_pose(0.95, radius=9.5)
+    coil3.update({'shear': -2.2, 'body': (-1.5, 0.0), 'head': (-1.0, 0.0), 'turn': -0.35,
+                  'legs': (((-1, 4), (-5, 7)), ((-1, -4), (5, -7)))})
+    for frac, ms in ((0.25, 16), (0.55, 16), (0.85, 18), (1.0, 18), (1.0, 18)):
+        swing3.append((blend(rest, coil3, frac), ms))
+    # Full 360-degree spinning lunge (18 frames, 20 degrees per frame!)
+    for idx in range(18):
+        frac = idx / 17.0
+        spin_deg = -110.0 + frac * 370.0  # full circle + slight follow-through
+        spin_rad = math.radians(spin_deg)
+        lunge = math.sin(math.pi * frac)
+        grip = (math.cos(spin_rad) * 10.5, math.sin(spin_rad) * 10.5)
+        blade_ang = spin_rad + math.radians(28)
+        off = (grip[0] - math.cos(blade_ang) * 4.5, grip[1] - math.sin(blade_ang) * 4.5)
+        leg_a = spin_rad + math.pi * 0.6
+        leg_b = spin_rad - math.pi * 0.4
+        p = {
+            'rh': grip,
+            'lh': off,
+            'weapon': 'katana',
+            'wpos': grip,
+            'wang': blade_ang,
+            'wlen': 1.0,
+            'shear': 2.4 * math.cos(spin_rad),
+            'body': (2.5 * lunge, math.sin(spin_rad) * 1.2),
+            'head': (2.8 * lunge, math.sin(spin_rad) * 1.0),
+            'turn': spin_rad,
+            'legs': (((-1, 3), (math.cos(leg_a) * 10, math.sin(leg_a) * 10)),
+                     ((-1, -3), (math.cos(leg_b) * 10, math.sin(leg_b) * 10))),
+            'smear': [
+                katana_smear(spin_deg - 95, spin_deg + 8, 28, 34, (0, 0), KATANA_WARM),
+                katana_smear(spin_deg - 125, spin_deg - 10, 22, 27, (0, 0), KATANA_HOT),
+            ],
+        }
+        swing3.append((p, 16))
+    # Dramatic braking hero stance and weighted settle back to rest (9 frames)
+    hero = katana_pose(-0.12, radius=11.0)
+    hero.update({'shear': 1.5, 'body': (1.5, 0.0), 'head': (1.5, 0.0), 'turn': 0.15,
+                 'legs': (((-1, 4), (9, 6)), ((-1, -4), (-8, -5))),
+                 'items': (('puff', (10, 6), 2), ('puff', (-8, -5), 1))})
+    for frac, ms in ((0.4, 18), (0.8, 20), (1.0, 26), (1.0, 24)):
+        swing3.append((blend(katana_pose(0.05), hero, frac), ms))
+    for frac, ms in ((0.2, 22), (0.45, 22), (0.7, 22), (0.9, 24), (1.0, 28)):
+        swing3.append((blend(hero, rest, frac), ms))
+
+    return swing1, swing2, swing3
 
 
 def smear_for(kind, e0, e1):
@@ -436,6 +643,7 @@ def dodge_animations():
         A['gun_dash_spin_' + way] = spin(GUN, way, free_right=False)
         A['bat_dash_spin_' + way] = spin(bat_pose(0), way, free_right=False)
         A['knife_dash_spin_' + way] = spin(KNIFE_REST, way, free_right=False)
+        A['katana_dash_spin_' + way] = spin(katana_pose(0), way, free_right=False)
     return A
 
 
@@ -445,8 +653,9 @@ def animations():
     gun = GUN
     bat_rest = bat_pose(0)
     knife_rest = KNIFE_REST
+    katana_rest = katana_pose(0)
 
-    # holding nothing / a gun / a bat / a knife: standing and walking
+    # holding nothing / a gun / a bat / a knife / a katana: standing and walking
     A['idle'] = breathe(fists)
     A['walk'] = walk_cycle(fists)
     A['gun_idle'] = breathe(gun)
@@ -456,11 +665,15 @@ def animations():
                                bob=lambda p, s: p.update(bat_pose(0.0 - 0.03 * s)))
     A['knife_idle'] = breathe(knife_rest)
     A['knife_walk'] = walk_cycle(knife_rest, free_right=False)
+    A['katana_idle'] = breathe(katana_rest)
+    A['katana_walk'] = walk_cycle(katana_rest, shear=1.0, free_left=False, free_right=False,
+                                  bob=lambda p, s: p.update(katana_pose(0.0 - 0.025 * s)))
     for way in 'fblr':  # the dash, each way he can go from where he aims
         A['dash_' + way] = dash(fists, way)
         A['gun_dash_' + way] = dash(gun, way, free_right=False)
         A['bat_dash_' + way] = dash(bat_rest, way, free_right=False)
         A['knife_dash_' + way] = dash(knife_rest, way, free_right=False)
+        A['katana_dash_' + way] = dash(katana_rest, way, free_right=False)
 
     # attacks: short wind-up, smears on the fast part, a held follow-through, a quick recovery
     A['punch'] = [(fists, 20), ({'rh': (-3, 10.5), 'shear': -1.0}, 30), ({'rh': (15, 3), 'shear': 2.0}, 40),
@@ -488,6 +701,7 @@ def animations():
         knife.append((p, ms))
     knife += [(blend(knife_pose(0.95), knife_rest, 0.5), 25), (knife_rest, 25)]
     A['knife_swing'] = knife
+    A['katana_swing'], A['katana_swing_2'], A['katana_swing_3'] = katana_combo()
 
     # throw, pick up, push a door (left or right side)
     A['throw'] = [({'rh': (-4, 11), 'shear': -1.0}, 40), ({'rh': (3, 7), 'shear': 0.5}, 40),
@@ -512,6 +726,21 @@ def animations():
            'smear': ((10, 0), 5, 7, 60, -80), 'shear': 1.0, 'hands_top': True}
     A['fin_knife'] = [(grab, 120), ({**grab, 'rh': (9, 9), 'wpos': (9, 9)}, 120), ({**grab, 'rh': (12, 6), 'wpos': (12, 6), 'wang': math.radians(-20)}, 120),
                       (blend(grab, cut, 0.6), 80), (cut, 160), ({**cut, 'smear': None}, 180)]
+    # Katana downed finisher (16 frames, 780 ms): two-handed raise, sharp downward plunge, clean draw-out
+    k_raise = {'rh': (3, 4), 'lh': (1, -1), 'weapon': 'katana', 'wpos': (3, 4), 'wang': math.radians(175), 'wlen': 0.55, 'shear': -1.0}
+    k_plunge = {'rh': (11, 2), 'lh': (8, -2), 'weapon': 'katana', 'wpos': (11, 2), 'wang': math.radians(-10), 'wlen': 0.95, 'shear': 2.0, 'hands_top': True}
+    k_draw = {'rh': (9, -8), 'lh': (6, -10), 'weapon': 'katana', 'wpos': (9, -8), 'wang': math.radians(-75), 'wlen': 1.0, 'shear': 1.2, 'hands_top': True}
+    A['fin_katana'] = [
+        (blend(katana_rest, k_raise, 0.35), 45), (blend(katana_rest, k_raise, 0.7), 45),
+        (k_raise, 60), ({**k_raise, 'body': (-1, 0), 'wlen': 0.45}, 60),
+        (blend(k_raise, k_plunge, 0.4), 35), (blend(k_raise, k_plunge, 0.75), 35),
+        ({**k_plunge, 'smear': katana_smear(50, -30, 18, 26, (4, 0), KATANA_WARM)}, 45),
+        (k_plunge, 80), ({**k_plunge, 'body': (1, 0)}, 60),
+        (blend(k_plunge, k_draw, 0.35), 40),
+        ({**blend(k_plunge, k_draw, 0.7), 'smear': katana_smear(10, -80, 16, 24, (6, 0), KATANA_HOT)}, 40),
+        (k_draw, 65), ({**k_draw, 'smear': None}, 50),
+        (blend(k_draw, katana_rest, 0.4), 40), (blend(k_draw, katana_rest, 0.75), 40), (katana_rest, 40),
+    ]
     hold = {'rh': (12, 4), 'lh': (12, -4), 'hands_top': True}
     A['choke'] = [(hold, 90), ({**hold, 'shear': 1.0, 'rh': (12, 5)}, 90), (hold, 90), ({**hold, 'shear': -1.0, 'lh': (12, -5)}, 90)]
 
@@ -522,6 +751,7 @@ def animations():
     A['gun_shield'] = breathe({**neck, 'rh': (15, 11)})  # the gun hand past his right shoulder (Player.ShieldGunHand)
     A['bat_shield'] = breathe({**bat_rest, **neck})
     A['knife_shield'] = breathe({**knife_rest, **neck})
+    A['katana_shield'] = breathe({**katana_rest, **neck})
     grip = {'lh': (13, -4), 'rh': (13, 4), 'hands_top': True}
     twist = {'lh': (15, -1), 'rh': (11, 3), 'shear': 1.5, 'hands_top': True}
     A['snap'] = [(grip, 60), (blend(grip, twist, 0.5), 40), (twist, 60), ({**twist, 'lh': (15, 0), 'rh': (10, 2), 'shear': 1.0}, 140)]
@@ -598,6 +828,7 @@ def animations():
     A['gun_look'] = look_around(gun, ('lh',))
     A['bat_look'] = look_around(bat_rest, ())
     A['knife_look'] = look_around(knife_rest, ('lh',))
+    A['katana_look'] = look_around(katana_rest, ())
 
     return A
 
