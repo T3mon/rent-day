@@ -6,8 +6,9 @@
 [ext_resource type="Texture2D" uid="uid://d2dt22ceg46g3" path="res://weapons/katana_stuck.png" id="4_stuck"]
 [ext_resource type="SpriteFrames" path="res://weapons/katana_planted.tres" id="5_planted"]
 [ext_resource type="AudioStream" uid="uid://b3v067xwplx75" path="res://audio/melee/knife_hit.wav" id="hit"]
-[ext_resource type="AudioStream" path="res://audio/melee/swoosh.tres" id="swing"]
-[ext_resource type="AudioStream" uid="uid://btt6btsjd7hy0" path="res://audio/melee/knife_throw.wav" id="throw_hit"]
+[ext_resource type="AudioStream" path="res://audio/melee/katana_swing.tres" id="swing"]
+[ext_resource type="AudioStream" path="res://audio/melee/katana_throw_hit.wav" id="throw_hit"]
+[ext_resource type="AudioStream" path="res://audio/melee/katana_pickup.wav" id="pickup"]
 
 [resource]
 script = ExtResource("1_script")
@@ -35,3 +36,4 @@ LungeTime = 0.21
 ThrowKillAnimation = "lie_katana_throw"
 Shake = 1.2
 ShotSound = ExtResource("swing")
+PickupSound = ExtResource("pickup")
