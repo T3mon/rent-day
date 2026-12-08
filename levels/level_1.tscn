@@ -35,6 +35,7 @@
 [ext_resource type="PackedScene" path="res://props/tv.tscn" id="p_tv"]
 [ext_resource type="PackedScene" path="res://props/window.tscn" id="p_window"]
 [ext_resource type="PackedScene" path="res://props/stairs.tscn" id="stairs"]
+[ext_resource type="PackedScene" path="res://effects/rain.tscn" id="rain"]
 [ext_resource type="TileSet" uid="uid://cim5lnglo5lk3" path="res://levels/walls3.tres" id="walls"]
 [ext_resource type="Resource" uid="uid://cpxggc76wa3it" path="res://weapons/bat.tres" id="w_bat"]
 [ext_resource type="Resource" uid="uid://cr4p31cyfkwgq" path="res://weapons/knife.tres" id="w_knife"]
@@ -432,3 +433,5 @@ Look = ExtResource("look_b")
 [node name="WeaponPickup" parent="." unique_id=1753287017 instance=ExtResource("pickup")]
 position = Vector2(385, 538)
 Data = ExtResource("40_xapae")
+
+[node name="Rain" parent="." instance=ExtResource("rain")]
