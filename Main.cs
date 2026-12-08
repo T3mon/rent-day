@@ -354,17 +354,19 @@ public partial class Main : Node2D
 		_dash.DrawString(Style.OsdFont, new Vector2(0, 13), seconds, HorizontalAlignment.Center, Tile, 16, Style.Soft);
 	}
 
-	private static readonly Vector2[] WedgePoints = new Vector2[18];
+	// The share still to recharge (1 down to 0) as a pie over the icon, from 12 o'clock round to where the sweep
+	// has got to, its edge running along the square's border.
+	private const int WedgeSteps = 64;
+	private static readonly Vector2[] WedgePoints = new Vector2[WedgeSteps + 2];
 
 	private static Vector2[] Wedge(float left)
 	{
-		const int Steps = 16;
 		Vector2 centre = new(Tile / 2f, Tile / 2f);
 		float half = Tile / 2f - 1f;
 		WedgePoints[0] = centre;
-		for (int i = 0; i <= Steps; i++)
+		for (int i = 0; i <= WedgeSteps; i++)
 		{
-			Vector2 way = Vector2.FromAngle(-Mathf.Pi / 2f + Mathf.Tau * (1f - left * (1f - (float)i / Steps)));
+			Vector2 way = Vector2.FromAngle(-Mathf.Pi / 2f + Mathf.Tau * (1f - left * (1f - (float)i / WedgeSteps)));
 			WedgePoints[i + 1] = centre + way * (half / Mathf.Max(Mathf.Abs(way.X), Mathf.Abs(way.Y)));
 		}
 		return WedgePoints;

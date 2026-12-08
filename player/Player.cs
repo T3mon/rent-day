@@ -295,18 +295,23 @@ public partial class Player : Character
 	{
 		_victim = null;
 		Enemy downed = null;
-		float bestSq = ExecuteRange * ExecuteRange;
+		float bestDistSq = ExecuteRange * ExecuteRange;
 		for (int i = 0; i < Enemy.All.Count; i++)
 		{
-			Enemy e = Enemy.All[i];
-			if (e.IsDead) continue;
-			if (!e.IsDown && !e.KnockProof && !e.Blocks((e.GlobalPosition - GlobalPosition).Normalized()) && InSneakKillReach(e))
+			Enemy enemy = Enemy.All[i];
+			if (enemy.IsDead)
+				continue;
+			if (!enemy.IsDown && !enemy.KnockProof && !enemy.Blocks((enemy.GlobalPosition - GlobalPosition).Normalized()) && InSneakKillReach(enemy))
 			{
-				_victim = e;
+				_victim = enemy;
 				break;
 			}
-			float dSq = e.GlobalPosition.DistanceSquaredTo(GlobalPosition);
-			if (e.IsDown && dSq <= bestSq) { bestSq = dSq; downed = e; }
+			float distSq = enemy.GlobalPosition.DistanceSquaredTo(GlobalPosition);
+			if (enemy.IsDown && distSq <= bestDistSq)
+			{
+				bestDistSq = distSq;
+				downed = enemy;
+			}
 		}
 		_victim ??= downed;
 		if (_victim == null)
@@ -364,12 +369,16 @@ public partial class Player : Character
 	private void GrabShield()
 	{
 		_shield = null;
-		float bestSq = ExecuteRange * ExecuteRange;
+		float bestDistSq = ExecuteRange * ExecuteRange;
 		for (int i = 0; i < Enemy.All.Count; i++)
 		{
-			Enemy e = Enemy.All[i];
-			float dSq = e.GlobalPosition.DistanceSquaredTo(GlobalPosition);
-			if (e.IsDown && !e.IsDead && dSq <= bestSq) { bestSq = dSq; _shield = e; }
+			Enemy enemy = Enemy.All[i];
+			float distSq = enemy.GlobalPosition.DistanceSquaredTo(GlobalPosition);
+			if (enemy.IsDown && !enemy.IsDead && distSq <= bestDistSq)
+			{
+				bestDistSq = distSq;
+				_shield = enemy;
+			}
 		}
 		if (_shield == null)
 			return;

@@ -291,10 +291,11 @@ public partial class Enemy : Character
 		Enemy hit = null;
 		for (int i = 0; i < All.Count; i++)
 		{
-			Enemy e = All[i];
-			if (e != this && !e.IsDead && !e.IsDown && !e.Pinned && e.GlobalPosition.DistanceSquaredTo(GlobalPosition) < 256f && !e.Dodges(sliding.Normalized()))
+			Enemy enemy = All[i];
+			if (enemy != this && !enemy.IsDead && !enemy.IsDown && !enemy.Pinned && enemy.GlobalPosition.DistanceSquaredTo(GlobalPosition) < 256f
+				&& !enemy.Dodges(sliding.Normalized())) // a dodger spins out of the way
 			{
-				hit = e;
+				hit = enemy;
 				break;
 			}
 		}

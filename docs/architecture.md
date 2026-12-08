@@ -110,8 +110,9 @@ Gameplay rules are in [mechanics/](mechanics/).
   `Effects.Spawn` for dropping an effect into the level, spent casings (`Shell.Eject`, one per shot; also a flicked cigarette and bottle shards), and a drinker's thrown bottle (`Bottle.Throw`).
 - **`effects/GooCanvas.cs`**: all goo on a level's floor, painted once into one canvas that never
   clears (a hidden `SubViewport`, redrawn only on frames where a splat lands), so splats cost nothing once they've landed. Splats are clipped
-  in `art/goo_stamp.gdshader` against one level-wide 8 px wall and glass texture (using pooled stamp sprites), so goo flows through doorways
-  and stops at walls and glass panes. Anything that bleeds calls the static `GooCanvas.Splat` / `Spray` / `Bleed`; `Main` builds one per level, like the level grid.
+  in `art/goo_stamp.gdshader` by a straight line from the splat's centre through one level-wide 8 px wall and glass texture (using pooled stamp
+  sprites), so goo flows straight through open doorways and stops at walls, glass panes and behind pillars. Anything that bleeds calls the static
+  `GooCanvas.Splat` / `Spray` / `Bleed`; `Main` builds one per level, like the level grid.
 - **`audio/`**: sounds: effects as WAV (cheapest to play; Godot packs them small), music as MP3 (a WAV
   song would be ten times the size). A sound that should vary is an `AudioStreamRandomizer` file (`*.tres`)
   listing its takes; it picks one and shifts the pitch a little on every play.
