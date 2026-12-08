@@ -3162,6 +3162,30 @@ region = Rect2(0, 0, 72, 72)
 atlas = ExtResource("t81")
 region = Rect2(72, 0, 72, 72)
 
+[sub_resource type="AtlasTexture" id="a81_2"]
+atlas = ExtResource("t81")
+region = Rect2(144, 0, 72, 72)
+
+[sub_resource type="AtlasTexture" id="a81_3"]
+atlas = ExtResource("t81")
+region = Rect2(216, 0, 72, 72)
+
+[sub_resource type="AtlasTexture" id="a81_4"]
+atlas = ExtResource("t81")
+region = Rect2(288, 0, 72, 72)
+
+[sub_resource type="AtlasTexture" id="a81_5"]
+atlas = ExtResource("t81")
+region = Rect2(360, 0, 72, 72)
+
+[sub_resource type="AtlasTexture" id="a81_6"]
+atlas = ExtResource("t81")
+region = Rect2(432, 0, 72, 72)
+
+[sub_resource type="AtlasTexture" id="a81_7"]
+atlas = ExtResource("t81")
+region = Rect2(504, 0, 72, 72)
+
 [sub_resource type="AtlasTexture" id="a82_0"]
 atlas = ExtResource("t82")
 region = Rect2(0, 0, 72, 72)
@@ -3177,6 +3201,18 @@ region = Rect2(144, 0, 72, 72)
 [sub_resource type="AtlasTexture" id="a82_3"]
 atlas = ExtResource("t82")
 region = Rect2(216, 0, 72, 72)
+
+[sub_resource type="AtlasTexture" id="a82_4"]
+atlas = ExtResource("t82")
+region = Rect2(288, 0, 72, 72)
+
+[sub_resource type="AtlasTexture" id="a82_5"]
+atlas = ExtResource("t82")
+region = Rect2(360, 0, 72, 72)
+
+[sub_resource type="AtlasTexture" id="a82_6"]
+atlas = ExtResource("t82")
+region = Rect2(432, 0, 72, 72)
 
 [sub_resource type="AtlasTexture" id="a88_0"]
 atlas = ExtResource("t88")
@@ -6434,28 +6470,55 @@ animations = [{
 "speed": 1.0
 }, {
 "frames": [{
-"duration": 0.05,
+"duration": 0.04,
 "texture": SubResource("a81_0")
 }, {
-"duration": 0.05,
+"duration": 0.04,
 "texture": SubResource("a81_1")
+}, {
+"duration": 0.04,
+"texture": SubResource("a81_2")
+}, {
+"duration": 0.04,
+"texture": SubResource("a81_3")
+}, {
+"duration": 0.08,
+"texture": SubResource("a81_4")
+}, {
+"duration": 0.05,
+"texture": SubResource("a81_5")
+}, {
+"duration": 0.04,
+"texture": SubResource("a81_6")
+}, {
+"duration": 0.04,
+"texture": SubResource("a81_7")
 }],
 "loop": 0,
 "name": &"lie_fall",
 "speed": 1.0
 }, {
 "frames": [{
-"duration": 0.08,
+"duration": 0.07,
 "texture": SubResource("a82_0")
 }, {
-"duration": 0.09,
+"duration": 0.07,
 "texture": SubResource("a82_1")
 }, {
-"duration": 0.09,
+"duration": 0.07,
 "texture": SubResource("a82_2")
 }, {
-"duration": 0.08,
+"duration": 0.06,
 "texture": SubResource("a82_3")
+}, {
+"duration": 0.07,
+"texture": SubResource("a82_4")
+}, {
+"duration": 0.07,
+"texture": SubResource("a82_5")
+}, {
+"duration": 0.06,
+"texture": SubResource("a82_6")
 }],
 "loop": 0,
 "name": &"lie_getup",

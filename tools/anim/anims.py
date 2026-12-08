@@ -880,13 +880,21 @@ def animations():
 
 def lying_animations():
     L = {}
-    # the body falling flat along the hit (head first), then the old corpse poses take over
-    L['fall'] = [(dict(torso_len=13, head_x=9, legs=((-6, 3.5, -12, 4.5), (-6, -3.5, -12, -4.5)), hands=((2, 13), (2, -13))), 50),
-                 (dict(torso_len=15, head_x=11, legs=((-7, 3.5, -17, 5), (-7, -3.5, -17, -5)), hands=((4, 13), (4, -13))), 50)]
-    # getting up from face down: push up, kneel, crouch (then standing takes over)
-    L['getup'] = [('dead_face', 80),
-                  (dict(torso_len=12, head_x=9, legs=((-6, 3.5, -18, 4), (-6, -3.5, -18, -4)), hands=((6, 10), (6, -10)), back=False), 90),
-                  ('kneel', 90), ('crouch', 80)]
+    # knocked down along the hit, head first: jerked forward, tipping, in the air with the arms out, hitting the
+    # floor stretched out (held), a bounce, then face down, the pose he stays in. ~0.33 s, played while he slides
+    L['fall'] = [('knocked', 40), ('tipping', 40),
+                 (dict(face_down=True, torso_len=11, head_x=8, legs=((-5, 3.5, -12, 4), (-5, -3.5, -12, -4)), hands=((11, 11), (11, -11)), back=False), 40),
+                 (dict(face_down=True, torso_len=14, head_x=11, legs=((-7, 3.5, -17, 4.5), (-7, -3.5, -17, -4.5)), hands=((14, 12), (14, -12)), back=False), 40),
+                 (dict(face_down=True, torso_len=17, head_x=13, legs=((-8, 3.5, -21, 6), (-8, -3.5, -21, -6)), hands=((16, 14), (16, -14)), back=False), 80),
+                 (dict(face_down=True, torso_len=15, head_x=12, legs=((-7, 3.5, -19, 5), (-7, -3.5, -19, -5)), hands=((12, 13), (12, -13)), back=False), 50),
+                 ('dead_face_slid', 40), ('dead_face', 40)]
+    # getting up from face down: hands under the shoulders, push up, knees pulled in, kneel, crouch, rising
+    # (then standing takes over). Character starts it early enough to end as the down time runs out
+    L['getup'] = [('dead_face', 70),
+                  (dict(face_down=True, torso_len=15, head_x=11, legs=((-7, 3.5, -19, 4.5), (-7, -3.5, -19, -4.5)), hands=((8, 10), (8, -10)), back=False), 70),
+                  (dict(face_down=True, torso_len=12, head_x=9, legs=((-6, 3.5, -18, 4), (-6, -3.5, -18, -4)), hands=((6, 10), (6, -10)), back=False), 70),
+                  (dict(face_down=True, torso_len=11, head_x=8, legs=((-5, 3.5, -12, 6), (-5, -3.5, -11, -5)), hands=((6, 10), (6, -10)), back=False), 60),
+                  ('kneel', 70), ('crouch', 70), ('rising', 60)]
     # knocked into a wall: sitting slumped against it (the wall behind, -x)
     L['slump'] = [('slump', 500), ('slump2', 500)]
     L['slump_getup'] = [('slump_up1', 90), ('slump_up2', 90), ('crouch', 80)]
@@ -903,6 +911,9 @@ def lying_animations():
 
 # standing-type frames used while on the floor or getting up (rendered like standing, shown on the lying layer)
 FLOOR_POSES = {
+    'knocked': {'body': (1.5, 0), 'head': (3, 0), 'rh': (-3, 11), 'lh': (-3, -11)},
+    'tipping': {'legs': (((-2, 4), (-8, 4)), ((-2, -4), (-8, -4))), 'body': (3, 0), 'head': (6, 0), 'rh': (2, 12), 'lh': (2, -12)},
+    'rising': {'legs': (((-1, 4), (-3, 5)), ((-1, -4), (-3, -5))), 'body': (-0.25, 0)},
     'kneel': {'legs': (((-3, 4), (-11, 4)), ((-3, -4), (-11, -4))), 'body': (-0.5, 0)},
     'crouch': {'legs': (((-2, 4), (-6, 5)), ((-2, -4), (-6, -5))), 'body': (-0.5, 0), 'rh': (2, 10), 'lh': (2, -10)},
     'slump': {'legs': (((0, 4), (14, 5)), ((0, -4), (14, -5))), 'rh': (4, 11), 'lh': (3, -11), 'head': (1.5, 1.5), 'turn': 0.35},
@@ -932,6 +943,23 @@ def lying_frame(ch, spec):
         return corpse(ch, spec)
     if spec == 'dead_face':
         return corpse(ch, 1)
+    if spec == 'dead_face_slid':
+        return shifted(corpse(ch, 1), 1)
     if isinstance(spec, str):
         return shifted(render(ch, FLOOR_POSES[spec]), -3)
+    if spec.get('face_down'):
+        spec = {k: v for k, v in spec.items() if k != 'face_down'}
+        return face_down_head(ch, lying(ch, **spec), spec['head_x'])
     return lying(ch, **spec)
+
+
+def face_down_head(ch, canvas, head_x):
+    """Swaps lying()'s plain hair blob for the hand-drawn head of the face-down corpse, moved to head_x."""
+    hair = [(x, y) for (x, y), c in ch.corpses[1].items() if c[:3] == ch.hair[:3]]
+    cx, cy = sum(x for x, _ in hair) / len(hair), sum(y for _, y in hair) / len(hair)
+    dx = round(head_x - cx)
+    out = [row[:] for row in canvas]
+    for (x, y), c in ch.corpses[1].items():
+        if math.dist((x, y), (cx, cy)) <= 5.8 and 0 <= C + x + dx < SIZE:
+            out[C + y][C + x + dx] = c
+    return out
