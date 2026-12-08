@@ -109,6 +109,12 @@ public partial class Enemy : Character
 	protected Node2D CurrentTarget => _target != null && GodotObject.IsInstanceValid(_target) ? _target : _player;
 	public bool IsDazed => _dazeLeft > 0f;
 
+	// Difficulty-scaled senses and pursuit speeds (live-updated if the player changes Difficulty mid-floor).
+	protected float EffectiveSightRange => SightRange * Settings.EnemySightScale;
+	protected float EffectiveChaseSpeed => ChaseSpeed * Settings.EnemyChaseScale;
+	protected float EffectiveChargeSpeed => ChargeSpeed * Settings.EnemyChaseScale;
+	protected float EffectiveSearchSpeed => SearchSpeed * Settings.EnemyChaseScale;
+
 	// Can't be knocked down or grabbed: punches, door slams and thrown things do nothing (the dog).
 	public virtual bool KnockProof => false;
 
@@ -394,7 +400,7 @@ public partial class Enemy : Character
 			if (_reactionLeft > 0f)
 				return;
 			if (toTarget.Length() > SwingRange)
-				RunTo(targetPos, ChargeSpeed, dt);
+				RunTo(targetPos, EffectiveChargeSpeed, dt);
 			Visual.Rotation = aim;
 			if (toTarget.Length() <= SwingRange && DevSettings.Current.EnemiesShoot)
 				TrySwing();
@@ -405,7 +411,7 @@ public partial class Enemy : Character
 		if (_reactionLeft <= 0f && toTarget.Length() > StandOff)
 		{
 			float facing = Visual.Rotation;
-			RunTo(targetPos, ChaseSpeed, dt);
+			RunTo(targetPos, EffectiveChaseSpeed, dt);
 			Visual.Rotation = facing;
 		}
 
@@ -419,16 +425,16 @@ public partial class Enemy : Character
 	private float ReactionFor(Vector2 spot)
 	{
 		Vector2 toSpot = spot - GlobalPosition;
-		float far = Mathf.Clamp(toSpot.Length() / SightRange, 0f, 1f);
+		float far = Mathf.Clamp(toSpot.Length() / EffectiveSightRange, 0f, 1f);
 		float behind = Mathf.Abs(Visual.GlobalTransform.X.AngleTo(toSpot)) / Mathf.Pi;
-		return ReactionTime + FarReaction * far + BehindReaction * behind + GD.Randf() * RandomReaction;
+		return (ReactionTime + FarReaction * far + BehindReaction * behind + GD.Randf() * RandomReaction) * Settings.EnemyReactionScale;
 	}
 
 	// Run to where he last saw or heard you; if you're not there, give up after a moment.
 	private void Search(Vector2 spot, float dt)
 	{
 		_reactionLeft = -1f; // when he sees you again, he needs a moment again
-		if (RunTo(spot, SearchSpeed, dt, _checkSpread))
+		if (RunTo(spot, EffectiveSearchSpeed, dt, _checkSpread))
 			return;
 
 		Velocity = Vector2.Zero;
@@ -730,7 +736,7 @@ public partial class Enemy : Character
 			if (seen == null)
 				return false;
 			_target = seen;
-			_noticeLeft = NoticeTime;
+			_noticeLeft = NoticeTime * Settings.EnemyReactionScale;
 		}
 		_noticeLeft -= dt;
 		if (_noticeLeft > 0f)
@@ -752,7 +758,8 @@ public partial class Enemy : Character
 		if (!DevSettings.Current.EnemiesSeeYou)
 			return null;
 
-		float rangeSq = SightRange * SightRange;
+		float sight = EffectiveSightRange;
+		float rangeSq = sight * sight;
 		Decoy seenDecoy = null;
 		float bestDecoyDistSq = float.MaxValue;
 		for (int index = 0; index < Decoy.All.Count; index++)
@@ -806,7 +813,7 @@ public partial class Enemy : Character
 		Color color = _seesYou ? new Color(1f, 0.2f, 0.2f, 0.5f)
 			: _checkSpot != null ? new Color(1f, 0.85f, 0.2f, 0.45f)
 			: new Color(1f, 1f, 1f, 0.3f);
-		DrawArc(Vector2.Zero, SightRange, 0f, Mathf.Tau, 48, color, 1f);
+		DrawArc(Vector2.Zero, EffectiveSightRange, 0f, Mathf.Tau, 48, color, 1f);
 		if (_checkSpot is Vector2 spot)
 		{
 			DrawLine(Vector2.Zero, ToLocal(spot), color, 1f);

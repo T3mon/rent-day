@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace RentDay;
@@ -25,6 +26,9 @@ public partial class Dog : Enemy
 	[Export] public AudioStream BiteSound;
 
 	private static readonly StringName Sit = "sit";
+
+	// Fired whenever a dog spots a target and barks (used by HUD visual sound alerts).
+	public static event Action<Vector2> Barked;
 
 	private AudioStreamPlayer2D _barkSound;
 	private AudioStreamPlayer2D _biteSound;
@@ -65,6 +69,7 @@ public partial class Dog : Enemy
 			Act("bark");
 			_barkSound.Play();
 			Noise.Make(this, GlobalPosition, BarkNoise);
+			Barked?.Invoke(GlobalPosition);
 		}
 		_unseen = 0f;
 

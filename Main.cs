@@ -54,6 +54,9 @@ public partial class Main : Node2D
 	private float _decoyGlow; // seconds the decoy tile stays up, fully lit, after it recharges
 	private static readonly Texture2D DecoyIcon = GD.Load<Texture2D>("res://art/icons/decoy.png"); // 14 px
 	private SkillWheel _skillWheel;
+	private Control _soundAlert;
+	private Vector2 _barkWorldPos;
+	private float _barkAlertLeft;
 	private ColorRect _slowLook;
 	private ShaderMaterial _slowShader;
 	private float _slowFade; // 0..1, how far slow motion's look is in
@@ -109,6 +112,11 @@ public partial class Main : Node2D
 		_battery = new Control { Name = "SlowMeter", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
 		_battery.Draw += DrawBattery;
 		GetNode("HUD").AddChild(_battery);
+		_soundAlert = new Control { Name = "SoundAlert", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_soundAlert.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_soundAlert.Draw += DrawSoundAlert;
+		GetNode("HUD").AddChild(_soundAlert);
+		Dog.Barked += OnDogBarked;
 
 		ShowDevInfo();
 
@@ -160,6 +168,16 @@ public partial class Main : Node2D
 		_songShown = Music.Started;
 		Music.Floor(this, _floor); // keeps playing through a death or a restart
 		Rewind.Start(this);        // this floor's tape; after R, the try before played back over it
+	}
+
+	public override void _ExitTree() => Dog.Barked -= OnDogBarked;
+
+	private void OnDogBarked(Vector2 worldPos)
+	{
+		if (!Settings.SoundAlerts || _player == null || _player.IsDead)
+			return;
+		_barkWorldPos = worldPos;
+		_barkAlertLeft = 1.15f;
 	}
 
 	// The edge of the map stops everyone, you and anyone thrown: four thick sides just outside it, on the
@@ -394,6 +412,18 @@ public partial class Main : Node2D
 		bool anyTile = _dash.Visible || _barrier.Visible || _blink.Visible || _decoy.Visible;
 		_battery.Position = anyTile ? new Vector2(nextX, 11f) : new Vector2(8f, 8f);
 		_note.Position = new Vector2(16f, anyTile ? 8f + Tile + 18f : _battery.Visible ? 20f : 6f);
+
+		if (_barkAlertLeft > 0f && !_player.IsDead && Settings.SoundAlerts)
+		{
+			_barkAlertLeft = Mathf.Max(_barkAlertLeft - dt, 0f);
+			_soundAlert.Visible = _barkAlertLeft > 0f;
+			if (_soundAlert.Visible)
+				_soundAlert.QueueRedraw();
+		}
+		else if (_soundAlert.Visible)
+		{
+			_soundAlert.Visible = false;
+		}
 	}
 
 	// The look every ability's recharge will share: a square with its shadow, like the battery, the icon under a
@@ -489,12 +519,13 @@ public partial class Main : Node2D
 		_slowShader.SetShaderParameter("game_pixel", Vector2.One / GetViewport().GetVisibleRect().Size);
 	}
 
-	// Ten cells in a battery with a nub on the right, and its shadow. Lit cyan, red while there's too
-	// little to start; the cell filling up is dimmer.
+	// Ten cells in a battery with a nub on the right, and its shadow. Lit cyan when ready, red with
+	// a notched threshold line and split cells when below SlowMinimum so readiness never relies on colour alone.
 	private void DrawBattery()
 	{
 		const int Cells = 10;
-		Color lit = _player.SlowReady ? Style.Cyan : new Color(1f, 0.19f, 0.28f);
+		bool ready = _player.SlowReady;
+		Color lit = ready ? Style.Cyan : new Color(1f, 0.19f, 0.28f);
 		foreach (var (at, colour) in new[] { (new Vector2(2, 2), Style.Ink), (Vector2.Zero, Style.Soft) })
 		{
 			_battery.DrawRect(new Rect2(at, new Vector2(33, 9)), colour);
@@ -503,7 +534,50 @@ public partial class Main : Node2D
 		_battery.DrawRect(new Rect2(1, 1, 31, 7), Style.Ink);
 		float cells = _shownMeter * Cells;
 		for (int i = 0; i < cells; i++)
-			_battery.DrawRect(new Rect2(2 + i * 3, 2, 2, 5), i + 1 <= cells ? lit : lit.Darkened(0.55f));
+		{
+			Color cellCol = i + 1 <= cells ? lit : lit.Darkened(0.55f);
+			if (ready)
+			{
+				_battery.DrawRect(new Rect2(2 + i * 3, 2, 2, 5), cellCol);
+			}
+			else
+			{
+				// Split hollow cells while below minimum charge so the locked state reads by shape as well as colour.
+				_battery.DrawRect(new Rect2(2 + i * 3, 2, 2, 2), cellCol);
+				_battery.DrawRect(new Rect2(2 + i * 3, 5, 2, 2), cellCol);
+			}
+		}
+		if (!ready)
+		{
+			float minX = Mathf.Round(2f + _player.SlowMinimum * Cells * 3f);
+			_battery.DrawRect(new Rect2(minX, 0, 1, 9), Colors.White);
+		}
+	}
+
+	// Visual directional cue for dog barks (for deaf/muted players, toggled by Settings.SoundAlerts).
+	private void DrawSoundAlert()
+	{
+		Camera2D cam = _player.GetNodeOrNull<Camera2D>("Camera");
+		Vector2 viewCenter = cam != null ? cam.GetScreenCenterPosition() : _player.GlobalPosition;
+		Vector2 offset = _barkWorldPos - viewCenter;
+		Vector2 screenPos = new Vector2(Style.W * 0.5f, Style.H * 0.5f) + offset;
+		Vector2 clamped = new(
+			Mathf.Clamp(Mathf.Round(screenPos.X), 30f, Style.W - 30f),
+			Mathf.Clamp(Mathf.Round(screenPos.Y), 16f, Style.H - 16f));
+
+		float alpha = Mathf.Clamp(_barkAlertLeft / 0.35f, 0f, 1f);
+		bool pulse = !Settings.Flashes || ((int)(_barkAlertLeft * 12f) % 2 == 0);
+		string arrow = Mathf.Abs(offset.X) > Mathf.Abs(offset.Y)
+			? (offset.X < 0f ? "< ! BARK" : "BARK ! >")
+			: (offset.Y < 0f ? "^ ! BARK" : "v ! BARK");
+		float width = Style.Width(arrow, Style.SmallFont, 8) + 8f;
+		float left = Mathf.Round(clamped.X - width * 0.5f);
+		float top = Mathf.Round(clamped.Y - 6f);
+		Color frame = (pulse ? Colors.White : Style.Pink) with { A = alpha };
+		_soundAlert.R(left + 1, top + 1, width, 11, Style.Ink with { A = alpha * 0.9f });
+		_soundAlert.R(left, top, width, 11, frame);
+		_soundAlert.R(left + 1, top + 1, width - 2, 9, Style.Ink with { A = alpha * 0.92f });
+		_soundAlert.Text(arrow, clamped.X, top + 8f, Style.SmallFont, 8, frame, HorizontalAlignment.Center);
 	}
 
 	private void OnEnemyDied()

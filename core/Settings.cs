@@ -14,18 +14,49 @@ namespace RentDay;
 // the Effects bus and music on the Music bus, both under Master: one volume each.
 public partial class Settings : Node
 {
-	// The Settings page's values, by its row keys: toggles 0 or 1, volumes and bars 0 to 10, a choice its index.
-	public static readonly Dictionary<string, int> Values = new()
+	public const int Windowed = 0, FullWindow = 1, Fullscreen = 2; // the "screen" setting: a window, a borderless window covering the screen, or exclusive fullscreen
+	public const int Easy = 0, Normal = 1, Hard = 2;               // the "difficulty" setting
+
+	private static readonly int[] FpsCaps = [0, 30, 60, 120];
+	private static readonly float[] GameSpeeds = [0.7f, 0.8f, 0.9f, 1.0f];
+	private static readonly Color[] CrosshairColors =
+	[
+		new(57 / 255f, 1f, 20 / 255f, 1f),      // 0: GREEN (default)
+		new(254 / 255f, 1f, 254 / 255f, 1f),    // 1: WHITE
+		new(1f, 232 / 255f, 76 / 255f, 1f),     // 2: YELLOW
+		new(45 / 255f, 226 / 255f, 230 / 255f), // 3: CYAN
+		new(1f, 42 / 255f, 109 / 255f, 1f),     // 4: PINK
+	];
+
+	private static readonly Dictionary<string, int> Defaults = new()
 	{
-		["screen"] = 0, ["resolution"] = 3, ["vsync"] = 1, // screen: Windowed, FullWindow, Fullscreen; resolution: in Sizes (3 = 1600 x 900)
-		["master"] = 8, ["music"] = 8, ["sfx"] = 8,      // volumes
-		["shuffle"] = 0, ["loop"] = 0,                   // the music page
-		["shake"] = 10, ["flash"] = 1,                   // accessibility
+		["screen"] = 0, ["resolution"] = 3, ["vsync"] = 1, ["fps"] = 0, ["brightness"] = 5, // display
+		["master"] = 8, ["music"] = 8, ["sfx"] = 8,                                         // audio
+		["shuffle"] = 0, ["loop"] = 0,                                                      // music page
+		["shake"] = 10, ["flash"] = 1, ["difficulty"] = Normal, ["game_speed"] = 3,         // accessibility
+		["colorblind"] = 0, ["crosshair"] = 0,                                              // vision
+		["slow_toggle"] = 0, ["look_toggle"] = 0, ["wheel_toggle"] = 0,                     // hold vs toggle
+		["sound_alerts"] = 0,                                                               // hearing (opt-in)
 	};
 
-	public const int Windowed = 0, FullWindow = 1, Fullscreen = 2; // the "screen" setting: a window, a borderless window covering the screen, or exclusive fullscreen
+	// The Settings page's values, by its row keys: toggles 0 or 1, volumes and bars 0 to 10, a choice its index.
+	public static readonly Dictionary<string, int> Values = new(Defaults);
+
 	public static float ShakeScale => Values["shake"] / 10f;
 	public static bool Flashes => Values["flash"] == 1;
+	public static int Difficulty => Values["difficulty"];
+	public static float GameSpeed => GameSpeeds[Math.Clamp(Values["game_speed"], 0, GameSpeeds.Length - 1)];
+	public static float Brightness => 0.6f + Math.Clamp(Values["brightness"], 0, 10) * 0.08f; // 5 -> 1.0
+	public static int ColorblindMode => Math.Clamp(Values["colorblind"], 0, 3);
+	public static bool SlowToggle => Values["slow_toggle"] == 1;
+	public static bool LookToggle => Values["look_toggle"] == 1;
+	public static bool WheelToggle => Values["wheel_toggle"] == 1;
+	public static bool SoundAlerts => Values["sound_alerts"] == 1;
+
+	// Difficulty multipliers read by Enemy so presets scale enemy senses cleanly without duplicating stats.
+	public static float EnemyReactionScale => Difficulty switch { Easy => 1.45f, Hard => 0.72f, _ => 1f };
+	public static float EnemySightScale => Difficulty switch { Easy => 0.85f, Hard => 1.12f, _ => 1f };
+	public static float EnemyChaseScale => Difficulty switch { Easy => 0.85f, Hard => 1.08f, _ => 1f };
 
 	// Window sizes to pick from, all 16:9 like the picture, which stretches to fill any of them (and the screen,
 	// covering it). The menu offers the ones that fit the screen, and always the smallest.
@@ -55,10 +86,15 @@ public partial class Settings : Node
 	private static string FilePath => Path.Combine(Path.GetDirectoryName(SaveGame.Folder), "settings.json");
 	private static readonly StringName Master = "Master", Effects = "Effects";
 
+	private static ColorRect _overlayRect;
+	private static ShaderMaterial _overlayMaterial;
+	private static Texture2D _baseCrosshair;
+
 	public override void _Ready()
 	{
+		SetupOverlay();
 		Load();
-		foreach (string key in new[] { "screen", "vsync", "master", "music", "sfx" })
+		foreach (string key in new[] { "screen", "vsync", "fps", "brightness", "colorblind", "crosshair", "game_speed", "master", "music", "sfx" })
 			Apply(key);
 		// Every sound effect (a 2D sound left on Master) plays on Effects, whoever made it.
 		GetTree().NodeAdded += node =>
@@ -66,6 +102,22 @@ public partial class Settings : Node
 			if (node is AudioStreamPlayer2D sound && sound.Bus == Master)
 				sound.Bus = Effects;
 		};
+	}
+
+	private void SetupOverlay()
+	{
+		var layer = new CanvasLayer { Name = "AccessibilityOverlay", Layer = 120 };
+		_overlayMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://ui/accessibility.gdshader") };
+		_overlayRect = new ColorRect
+		{
+			Name = "Filter",
+			Material = _overlayMaterial,
+			Visible = false,
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+		};
+		_overlayRect.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		layer.AddChild(_overlayRect);
+		AddChild(layer);
 	}
 
 	// Covering the screen, the game goes quiet while another window has the focus; in a window it plays on.
@@ -82,6 +134,33 @@ public partial class Settings : Node
 		Values[key] = value;
 		Apply(key);
 		Save();
+	}
+
+	// Restores every setting value AND every key binding to its default and saves.
+	public static void ResetAll()
+	{
+		foreach (var (key, value) in Defaults)
+			Values[key] = value;
+		foreach (string key in new[] { "screen", "resolution", "vsync", "fps", "brightness", "colorblind", "crosshair", "game_speed", "master", "music", "sfx" })
+			Apply(key);
+		ResetKeys();
+	}
+
+	// Used by automated tests so local user preferences (e.g. Easy difficulty or 70% speed) never skew test outcomes.
+	internal static void ApplyTestDefaults()
+	{
+		Values["difficulty"] = Normal;
+		Values["game_speed"] = 3;
+		Values["slow_toggle"] = 0;
+		Values["look_toggle"] = 0;
+		Values["wheel_toggle"] = 0;
+		Values["flash"] = 1;
+		Values["brightness"] = 5;
+		Values["colorblind"] = 0;
+		Values["fps"] = 0;
+		SlowMotion.SetBase(1f);
+		ApplyOverlay();
+		Engine.MaxFps = 0;
 	}
 
 	// An action's keys and mouse buttons, main first (its gamepad buttons aren't changed here).
@@ -132,11 +211,70 @@ public partial class Settings : Node
 			case "vsync":
 				DisplayServer.WindowSetVsyncMode(Values["vsync"] == 1 ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
 				break;
+			case "fps":
+				Engine.MaxFps = FpsCaps[Math.Clamp(Values["fps"], 0, FpsCaps.Length - 1)];
+				break;
+			case "brightness" or "colorblind":
+				ApplyOverlay();
+				break;
+			case "crosshair":
+				ApplyCrosshair();
+				break;
+			case "game_speed":
+				SlowMotion.SetBase(GameSpeed);
+				break;
 			case "master" or "music" or "sfx":
 				AudioServer.SetBusVolumeDb(Bus(key switch { "master" => "Master", "music" => "Music", _ => "Effects" }),
 					Values[key] == 0 ? -80f : Mathf.LinearToDb(Values[key] / 10f));
 				break;
 		}
+	}
+
+	private static void ApplyOverlay()
+	{
+		if (_overlayRect == null || _overlayMaterial == null)
+			return;
+		bool active = Values["brightness"] != 5 || ColorblindMode != 0;
+		_overlayRect.Visible = active;
+		if (!active)
+			return;
+		_overlayMaterial.SetShaderParameter("brightness", Brightness);
+		_overlayMaterial.SetShaderParameter("colorblind", ColorblindMode);
+	}
+
+	// Recolours the green pixels of ui/crosshair.png while preserving its dark outline for high contrast.
+	private static void ApplyCrosshair()
+	{
+		if (DisplayServer.GetName() == "headless")
+			return;
+		_baseCrosshair ??= GD.Load<Texture2D>("res://ui/crosshair.png");
+		if (_baseCrosshair == null)
+			return;
+		int choice = Math.Clamp(Values["crosshair"], 0, CrosshairColors.Length - 1);
+		if (choice == 0)
+		{
+			Input.SetCustomMouseCursor(_baseCrosshair, Input.CursorShape.Arrow, new Vector2(17f, 17f));
+			return;
+		}
+		Image image = _baseCrosshair.GetImage();
+		if (image == null)
+			return;
+		Image copy = (Image)image.Duplicate();
+		if (copy.IsCompressed())
+			copy.Decompress();
+		Color tint = CrosshairColors[choice];
+		int width = copy.GetWidth();
+		int height = copy.GetHeight();
+		for (int y = 0; y < height; y++)
+		{
+			for (int x = 0; x < width; x++)
+			{
+				Color pixel = copy.GetPixel(x, y);
+				if (pixel.A > 0.5f && pixel.G > 0.6f && pixel.R < 0.4f)
+					copy.SetPixel(x, y, tint with { A = pixel.A });
+			}
+		}
+		Input.SetCustomMouseCursor(ImageTexture.CreateFromImage(copy), Input.CursorShape.Arrow, new Vector2(17f, 17f));
 	}
 
 	// The chosen size (the biggest that fits, if the screen got smaller), in the middle of the screen.
