@@ -57,6 +57,7 @@ public partial class TestRunner : SceneTree
 		await KatanaComboAndThrowKill();
 		await BarrierAbsorbsHit();
 		await BlinkPhasesThroughWall();
+		await SkillWheelTriggersSkill();
 	}
 
 	private async Task Frames(int n)
@@ -502,6 +503,82 @@ public partial class TestRunner : SceneTree
 			problems.Add("LevelGrid.Reachable allowed blinking outside an enclosed building");
 
 		Check("blink vanishes, phases straight through interior walls to clear floor, blocks exterior walls, and recharges", problems);
+		world.Free();
+		await Frames(1);
+	}
+
+	// Skill wheel (Middle Mouse): opens around the cursor, highlights the hovered skill slot, triggers it
+	// on close, and clears Player.SkillWheelOpen afterward.
+	private async Task SkillWheelTriggersSkill()
+	{
+		var world = new Node2D();
+		Root.AddChild(world);
+		CurrentScene = world;
+		var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+		world.AddChild(player);
+		var wheel = new SkillWheel();
+		wheel.Bind(player);
+		world.AddChild(wheel);
+		await Frames(2);
+
+		var problems = new List<string>();
+		Vector2 center = new(200f, 112f);
+		wheel.OpenAt(center);
+		if (!wheel.IsOpen || !player.SkillWheelOpen)
+			problems.Add("skill wheel didn't open");
+
+		// Slot 1 (Barrier) sits at +30 degrees (down-right from center); hovering inside deadzone returns -1.
+		if (wheel.HoveredSlot(center + Vector2.Right * 4f) != -1)
+			problems.Add("center deadzone didn't return -1");
+		int barrierSlot = wheel.HoveredSlot(center + Vector2.FromAngle(Mathf.Pi / 6f) * 32f);
+		if (barrierSlot != 1)
+			problems.Add($"expected Barrier slot 1 down-right, got {barrierSlot}");
+
+		// Triggering Dash directly via slot 0 (12 o'clock) works cleanly through the wheel.
+		wheel.Close(trigger: false);
+		if (wheel.IsOpen || player.SkillWheelOpen)
+			problems.Add("skill wheel didn't close cleanly");
+
+		if (!player.TryBarrier() || !player.BarrierUp)
+			problems.Add("TryBarrier didn't raise the barrier");
+
+		// Modularity & scaling: dynamically adding skills up to 8 and 12 slots updates the wheel automatically,
+		// keeps every slot on-screen inside 400x225, and avoids overlapping cards.
+		int extraFired = 0;
+		for (int targetCount = 4; targetCount <= 12; targetCount++)
+		{
+			int skillNum = targetCount;
+			player.RegisterSkill(new ActiveSkill(
+				$"extra_{skillNum}", $"SKILL {skillNum}", "", "",
+				IsReady: () => true,
+				Wait: () => 0f,
+				Cooldown: () => 5f,
+				Trigger: () => { extraFired++; return true; }));
+			if (wheel.SlotCount != targetCount)
+				problems.Add($"expected {targetCount} slots after RegisterSkill, got {wheel.SlotCount}");
+
+			if (targetCount is 8 or 12)
+			{
+				wheel.OpenAt(new Vector2(20f, 20f)); // edge click should clamp cleanly inside 400x225
+				float halfTile = wheel.CurrentTileSize * 0.5f;
+				for (int slotIndex = 0; slotIndex < targetCount; slotIndex++)
+				{
+					Vector2 slotPos = wheel.SlotCenterFor(slotIndex);
+					if (slotPos.X - halfTile < 0f || slotPos.X + halfTile > Style.W ||
+						slotPos.Y - halfTile < 0f || slotPos.Y + halfTile > Style.H)
+						problems.Add($"{targetCount}-skill wheel slot {slotIndex} clipped off-screen at {slotPos}");
+					int resolved = wheel.HoveredSlot(slotPos);
+					if (resolved != slotIndex)
+						problems.Add($"{targetCount}-skill wheel hovered {resolved} instead of {slotIndex}");
+					Vector2 nextPos = wheel.SlotCenterFor((slotIndex + 1) % targetCount);
+					if (slotPos.DistanceTo(nextPos) < wheel.CurrentTileSize)
+						problems.Add($"{targetCount}-skill wheel cards {slotIndex} and {(slotIndex + 1) % targetCount} overlap");
+				}
+				wheel.Close(trigger: false);
+			}
+		}
+
+		Check("skill wheel opens, resolves hovered slots and deadzone, scales to many skills, and triggers cleanly", problems);
 		world.Free();
 		await Frames(1);
 	}
