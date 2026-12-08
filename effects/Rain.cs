@@ -7,9 +7,9 @@ namespace RentDay;
 // Put one in a level, right after its Floor layer. Drops fall as short slanted streaks above everything, then
 // splash on the ground; the wet ground is a shade darker. A drop landing near the building may cross the edge of
 // its roof on the way down: it's in the air above it, so it's drawn whole rather than popping out of the wall.
-// On top of that: gusts (the rain swells and leans harder in slow waves), lightning now and then (a flash, off
-// with flashes off), the neon of each outside window smeared on the wet street below it, and water dripping
-// off the roof's edge all along the outer walls.
+// On top of that: gusts (the rain swells and leans harder in slow waves), lightning now and then (a flash, as
+// bright as how much of the outside is in view, so none deep inside the building; off with flashes off), and
+// water dripping off the roof's edge all along the outer walls.
 // Only drops inside the camera's view exist. The pictures are drawn by tools/anim/rain.py.
 public partial class Rain : Node2D
 {
@@ -20,38 +20,32 @@ public partial class Rain : Node2D
 
 	private static readonly float[] Slants = { 0.2f, 0.35f, 0.5f }; // sideways px per px of fall, calm to gusty: as in tools/anim/rain.py
 	private const float NearShare = 0.35f;       // the rest are far drops: shorter, dimmer, slower
-	private const float Reach = 5f;              // from a window's middle to the outer face of its wall
 	private static readonly Vector2I[] OutdoorTiles = { new(0, 0), new(1, 0), new(0, 1) }; // floors4: asphalt, sidewalk, road line
-	private const string WindowScene = "res://props/window.tscn";
 
 	private static readonly Texture2D StreakNear = GD.Load<Texture2D>("res://art/rain/streak_near.png");
 	private static readonly Texture2D StreakFar = GD.Load<Texture2D>("res://art/rain/streak_far.png");
 	private static readonly Texture2D Splash = GD.Load<Texture2D>("res://art/rain/splash.png");
-	private static readonly Texture2D Reflection = GD.Load<Texture2D>("res://art/rain/reflection.png");
 	private const int SplashKinds = 4;          // rows in splash.png, each throwing its droplets its own way
-	private const int ShimmerFrames = 4;        // frames in reflection.png
 	private static readonly float[] SplashTimes = { 0.04f, 0.05f, 0.06f, 0.07f, 0.08f };
 	// Lightning: (seconds, brightness) steps: a flash, dark, a weaker second flash, then fading out.
 	private static readonly (float Time, float From, float To)[] Bolt = { (0.05f, 0.5f, 0.5f), (0.06f, 0f, 0f), (0.05f, 0.35f, 0.35f), (0.22f, 0.2f, 0f) };
 
 	private struct Drop { public Vector2 Land; public float Left, Time, Length; public bool Near; public int Slant; }
 	private struct Hit { public Vector2 At; public float Age; public int Kind; }
-	private struct Glow { public Vector2 At; public float Angle; public int Phase; }
 
 	private TileMapLayer _floor, _walls;
 	private readonly HashSet<Vector2I> _outdoor = new();
 	private readonly List<Drop> _drops = new();
 	private readonly List<Hit> _hits = new();
-	private readonly List<Glow> _glows = new();     // window reflections on the street
 	private readonly List<Vector2> _eaves = new();  // spots just outside the outer walls where the roof drips
 	private Node2D _ground, _air;
 	private float _owed;   // drops due but not yet started (fractions carry over between frames)
-	private float _clock;  // game seconds since the floor started: drives the gusts and the shimmer
+	private float _clock;  // game seconds since the floor started: drives the gusts
+	private float _sky;    // 0..1: how much of the view is outdoors, which is how bright lightning gets
 	private float _nextBolt, _boltAge = -1f;
 	private Rect2 _view;
 
 	public int Falling => _drops.Count;
-	public int Reflections => _glows.Count;
 	public int Eaves => _eaves.Count;
 
 	public override void _Ready()
@@ -62,10 +56,9 @@ public partial class Rain : Node2D
 			if (System.Array.IndexOf(OutdoorTiles, _floor.GetCellAtlasCoords(cell)) >= 0)
 				_outdoor.Add(cell);
 		FindEaves();
-		FindWindows();
 		_nextBolt = (float)GD.RandRange(2.5, 4.0); // the first one comes soon, so the weather is clear from the start
 
-		// The wet ground never changes: drawn once. Reflections and splashes on the ground, under the walls'
+		// The wet ground never changes: drawn once. Splashes on the ground, under the walls'
 		// shadows and everyone; the falling streaks and the lightning over everything.
 		var wet = new Node2D { Name = "Wet" };
 		wet.Draw += () => DrawWet(wet);
@@ -101,19 +94,17 @@ public partial class Rain : Node2D
 		}
 	}
 
-	// Windows in the outer walls: their glow lies on the street on whichever side is outdoors.
-	private void FindWindows()
+
+	// How much of a view is open sky, 0..1, counted on a grid of spots; a quarter of the screen outdoors
+	// already counts as fully out, so lightning only fades away once you're well inside the building.
+	public float SkyIn(Rect2 view)
 	{
-		foreach (Node node in GetParent().FindChildren("*", "Sprite2D", true, false))
-		{
-			if (node is not Sprite2D window || window.SceneFilePath != WindowScene)
-				continue;
-			Vector2 across = Vector2.Down.Rotated(window.GlobalRotation);
-			Vector2 outward = Outdoor(window.GlobalPosition + across * (Reach + 6f)) ? across
-				: Outdoor(window.GlobalPosition - across * (Reach + 6f)) ? -across : Vector2.Zero;
-			if (outward != Vector2.Zero)
-				_glows.Add(new Glow { At = window.GlobalPosition + outward * Reach, Angle = outward.Angle() - Mathf.Pi / 2f, Phase = _glows.Count });
-		}
+		int outside = 0;
+		for (int y = 0; y < 6; y++)
+			for (int x = 0; x < 10; x++)
+				if (Outdoor(view.Position + view.Size * new Vector2((x + 0.5f) / 10f, (y + 0.5f) / 6f)))
+					outside++;
+		return Mathf.Clamp(outside / 60f / 0.25f, 0f, 1f);
 	}
 
 	// -1 calm .. 1 a gust: two slow waves, so it never repeats in an obvious beat.
@@ -125,6 +116,7 @@ public partial class Rain : Node2D
 		_clock += dt;
 		_view = GetCanvasTransform().AffineInverse() * GetViewportRect();
 		Rect2 view = _view.Grow(16f);
+		_sky = SkyIn(_view);
 		float gust = Gust;
 		int slant = gust < -0.33f ? 0 : gust > 0.33f ? 2 : 1;
 
@@ -187,13 +179,13 @@ public partial class Rain : Node2D
 	// How bright the lightning is now, 0 when there is none (or flashes are off in the settings).
 	private float Lightning()
 	{
-		if (_boltAge < 0f || !Settings.Flashes)
+		if (_boltAge < 0f || !Settings.Flashes || _sky <= 0f)
 			return 0f;
 		float age = _boltAge;
 		foreach (var (time, from, to) in Bolt)
 		{
 			if (age < time)
-				return Mathf.Lerp(from, to, age / time);
+				return Mathf.Lerp(from, to, age / time) * _sky;
 			age -= time;
 		}
 		_boltAge = -1f;
@@ -229,16 +221,6 @@ public partial class Rain : Node2D
 
 	private void DrawGround()
 	{
-		// Window light on the wet street, turned to lie away from its wall, shimmering out of step with the others.
-		int width = Reflection.GetWidth() / ShimmerFrames, height = Reflection.GetHeight();
-		foreach (Glow g in _glows)
-		{
-			int frame = ((int)(_clock / 0.22f) + g.Phase) % ShimmerFrames;
-			_ground.DrawSetTransform((g.At - GlobalPosition).Round(), g.Angle);
-			_ground.DrawTextureRectRegion(Reflection, new Rect2(-width / 2, 0, width, height), new Rect2(frame * width, 0, width, height));
-		}
-		_ground.DrawSetTransform(Vector2.Zero);
-
 		int size = Splash.GetHeight() / SplashKinds;
 		foreach (Hit h in _hits)
 		{

@@ -584,7 +584,8 @@ public partial class TestRunner : SceneTree
 		await Frames(1);
 	}
 
-	// Level 1's rain: drops land only where there's sky; the building's floors stay dry.
+	// Level 1's rain: drops land only where there's sky, the building's floors stay dry, and lightning shows only
+	// while some of the outside is in view.
 	private async Task RainStaysOutdoors()
 	{
 		var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
@@ -599,15 +600,18 @@ public partial class TestRunner : SceneTree
 		{
 			if (rain.Falling == 0)
 				problems.Add("no drops are falling around the player, who starts outside");
-			if (rain.Reflections == 0)
-				problems.Add("no outside window throws its neon on the wet street");
 			if (rain.Eaves == 0)
 				problems.Add("the roof's edge has nowhere to drip");
+			var screen = new Vector2(400f, 225f);
+			if (rain.SkyIn(new Rect2(new Vector2(436f, 540f) - screen / 2f, screen)) < 1f)
+				problems.Add("lightning would be dimmed at the start, out on the street");
+			if (rain.SkyIn(new Rect2(new Vector2(460f, 320f) - screen / 2f, screen)) > 0f)
+				problems.Add("lightning would still flash with only the middle of the building in view");
 			int dry = floor.GetUsedCells().Count(cell => !rain.Outdoor(floor.ToGlobal(floor.MapToLocal(cell))));
 			if (dry == 0 || dry == floor.GetUsedCells().Count)
 				problems.Add($"{dry} of {floor.GetUsedCells().Count} floor tiles are dry: rain should fall only outside the building");
 		}
-		Check("rain lands only outdoors on level 1", problems);
+		Check("rain lands only outdoors on level 1, and lightning fades out deep inside the building", problems);
 		main.Free();
 		await Frames(1);
 	}

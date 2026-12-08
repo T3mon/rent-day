@@ -4,8 +4,6 @@
                              One picture per slant in SLANTS (side by side), as gusts lean the rain more or less
     splash                   a drop hitting the ground: a dot, a crown of droplets, a ring that widens and breaks
                              into specks (4 variants, one per row, 5 frames each)
-    reflection               a neon window's light smeared on the wet street below it, broken into ripples
-                             that shimmer (strip of frames; the wall is at the top, the street below)
 
     python3 tools/anim/rain.py
 
@@ -24,9 +22,6 @@ MID = (146, 174, 200)     # most of a drop and the splash ring
 DIM = (92, 114, 140)      # tails, a fading ring, far drops
 CLEAR = (0, 0, 0, 0)
 SLANTS = (0.2, 0.35, 0.5) # sideways pixels per pixel of fall, calm to gusty: must match Rain.Slants
-STREET = (40, 38, 52)     # roughly the wet street, which the reflection's colours sink toward
-# props/window.png's glass, brightest first
-LAVENDER, PINK, VIOLET, NIGHT = (201, 208, 240), (255, 122, 230), (109, 42, 168), (38, 20, 71)
 
 
 def blank(w, h):
@@ -101,38 +96,6 @@ def splash_frames(seed):
     return frames
 
 
-REFLECT_W, REFLECT_H, SHIMMER = 34, 26, 4  # the window's width; how far the light reaches; frames
-
-
-def mix(a, b, t):
-    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
-
-
-def reflection_frames():
-    """Rows of broken dashes under the window: bright glass colours by the wall, sinking into the street with
-    distance and thinning out; each frame nudges the dashes, so the wet light shimmers."""
-    frames = []
-    for f in range(SHIMMER):
-        rnd = random.Random(100 + f)
-        rows = blank(REFLECT_W, REFLECT_H)
-        for y in range(1, REFLECT_H):
-            near = 1 - y / REFLECT_H
-            if y % 2 == 0 and y > 2:  # ripples: rows of light with dark water between
-                continue
-            colour = LAVENDER if near > 0.88 else PINK if near > 0.62 else VIOLET if near > 0.35 else NIGHT
-            colour = mix(STREET, colour, 0.12 + 0.38 * near)
-            inset = int((1 - near) * 6)  # the light narrows a little as it reaches out
-            x = inset + rnd.randint(0, 2)
-            while x < REFLECT_W - inset:
-                run = rnd.randint(2, 6)
-                if rnd.random() < 0.2 + 0.5 * near:
-                    for dx in range(run):
-                        put(rows, x + dx, y, colour)
-                x += run + rnd.randint(1, 3)
-        frames.append(rows)
-    return frames
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, length, colours in (('streak_near', 10, [DIM, MID, LIGHT, LIGHT]), ('streak_far', 6, [DIM, DIM, MID])):
@@ -142,10 +105,7 @@ def main():
     s = [splash_frames(v) for v in range(VARIANTS)]
     png(os.path.join(OUT, 'splash.png'), SPLASH * len(s[0]), SPLASH * VARIANTS,
         [row for v in s for row in strip(v, SPLASH, SPLASH)])
-    r = reflection_frames()
-    png(os.path.join(OUT, 'reflection.png'), REFLECT_W * len(r), REFLECT_H, strip(r, REFLECT_W, REFLECT_H))
-    print('art/rain: 2 streaks at', len(SLANTS), 'slants,', VARIANTS, 'splashes of', len(s[0]), 'frames,',
-          len(r), 'reflection frames')
+    print('art/rain: 2 streaks at', len(SLANTS), 'slants,', VARIANTS, 'splashes of', len(s[0]), 'frames')
 
 
 if __name__ == '__main__':
