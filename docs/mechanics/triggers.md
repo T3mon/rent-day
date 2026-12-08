@@ -144,9 +144,19 @@ Vanish for a split second (`0.14 s`) and reappear in a straight line toward the 
 - **Look & sound:** native pixel-art strips in `art/blink/` (`tools/anim/blink.py`: `out`, `in`, and 3 `trail` wisps along the line), 5 weapon-aware player landing poses (`*blink`), a `14 px` HUD icon (`tools/icons/blink.py`), and `audio/blink.wav`.
 - Tuning is on the Player: Blink Distance, Blink Time, Blink Cooldown.
 
+## Decoy (`decoy`, V)
+
+Project a walking holographic copy of yourself straight toward the cursor (`player/Decoy.cs`). The clone matches your current look and held weapon, marches briskly forward (`145 px/s`), pushes open closed doors (without slamming enemies down), and automatically steers around walls and furniture into the more open hallway instead of getting stuck.
+
+- **Distraction:** every enemy type (gunmen, melee enemies, shield enemies, heavies, dodgers, and dogs) prioritizes a visible decoy over you unless you stand right in their face, turning their aim, shields, bottle throws, dog charges, and gunfire onto the clone.
+- **Shatter & daze:** when an enemy bullet, melee swing, or dog bite hits the decoy, it shatters in a cyan/pink chromatic burst (`art/decoy.tres`, `audio/decoy_pop.wav`) and briefly disorients (`0.85 s`) standing enemies within `120 px` with clear sight — jolting them back, resetting their aim, and spinning glitch sparks over their heads. Your own bullets pass through your hologram without breaking it.
+- **Duration & cooldown:** lasts `5 s` (flickering during its final second before dissolving cleanly); its `10 s` cooldown starts once it shatters or fades (shown as a HUD tile beside Blink and automatically listed on the Skill Wheel; `NoCooldowns` clears it).
+- **Look & sound:** live animated player sprites rendered through `effects/decoy.gdshader` (1 px cyan/pink VCR fringe, scrolling pixel scanlines, wall-turn glitch slices, bottom-to-top projection reveal), native pixel-art strips in `art/decoy/` (`tools/anim/decoy.py`), a `14 px` HUD icon (`tools/icons/decoy.py`), and `audio/decoy_cast.wav` / `audio/decoy_pop.wav`.
+- Tuning is on the Player: Decoy Speed, Decoy Duration, Decoy Cooldown, Decoy Daze Radius, Decoy Daze Time.
+
 ## Skill wheel (`skill_wheel`, Middle Mouse)
 
-Hold the middle mouse button to open a radial wheel around the cursor showing every active skill in `Player.ActiveSkills` (`DASH`, `BARRIER`, `BLINK`, and any future skills added to `Player.ActiveSkills` or via `RegisterSkill`) with its 14 px icon, skill name, keycap tag, and cooldown state. The game keeps running at full speed while the wheel is open.
+Hold the middle mouse button to open a radial wheel around the cursor showing every active skill in `Player.ActiveSkills` (`DASH`, `BARRIER`, `BLINK`, `DECOY`, and any future skills added to `Player.ActiveSkills` or via `RegisterSkill`) with its 14 px icon, skill name, keycap tag, and cooldown state. The game keeps running at full speed while the wheel is open.
 
 - **Using a skill:** move the cursor toward a skill slot and either **release middle mouse** or **left-click** to fire it immediately. Releasing inside the center deadzone cancels without using a skill, and left-clicking while the wheel is open never fires your gun.
 - **Modular & scalable:** adding a new skill to `Player.ActiveSkills` puts it on the wheel automatically with no UI edits; the wheel dynamically scales its ring radius, backing disc, and card size to fit however many active skills the player has without clipping off-screen.

@@ -56,7 +56,8 @@ public partial class Dog : Enemy
 	protected override void Attack(float dt)
 	{
 		_sitLeft = 0f;
-		Vector2 toYou = Target.GlobalPosition - GlobalPosition;
+		Node2D target = CurrentTarget;
+		Vector2 toTarget = target.GlobalPosition - GlobalPosition;
 		if (_unseen > ForgetTime)
 		{
 			_barkLeft = BarkTime;
@@ -71,19 +72,27 @@ public partial class Dog : Enemy
 		{
 			_barkLeft -= dt;
 			Velocity = Vector2.Zero;
-			Visual.Rotation = toYou.Angle();
+			Visual.Rotation = toTarget.Angle();
 			return;
 		}
 
-		Velocity = (Velocity + toYou.Normalized() * Acceleration * dt).LimitLength(RunSpeed);
+		Velocity = (Velocity + toTarget.Normalized() * Acceleration * dt).LimitLength(RunSpeed);
 		var bump = new KinematicCollision2D();
 		if (TestMove(GlobalTransform, Velocity * dt, bump))
 			Velocity = Velocity.Bounce(bump.GetNormal());
 		Visual.Rotation = Velocity.Angle();
-		if (toYou.Length() <= BiteRange && Velocity.Length() > 60f && DevSettings.Current.EnemiesShoot && !Target.IsDead && !Target.Dodging)
+		if (toTarget.Length() <= BiteRange && Velocity.Length() > 60f && DevSettings.Current.EnemiesShoot)
 		{
-			_biteSound.Play();
-			Target.Die(toYou.Normalized());
+			if (target is Decoy decoy && !decoy.IsPopping)
+			{
+				_biteSound.Play();
+				decoy.Hit(toTarget.Normalized());
+			}
+			else if (target is Player player && !player.IsDead && !player.Dodging)
+			{
+				_biteSound.Play();
+				player.Die(toTarget.Normalized());
+			}
 		}
 	}
 

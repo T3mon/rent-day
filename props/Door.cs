@@ -108,6 +108,19 @@ public partial class Door : Node2D
 
 		foreach (Node2D body in _sweep.GetOverlappingBodies())
 		{
+			if (body is Decoy decoy && !decoy.IsPopping)
+			{
+				if (Mathf.Abs(_spin) <= SlamSpeed)
+				{
+					float decoySide = _panel.ToLocal(decoy.GlobalPosition).Y >= 0 ? 1f : -1f;
+					if (decoy.Velocity.Dot(_panel.GlobalTransform.Y.Normalized()) * decoySide < -20f)
+					{
+						_spin = -decoySide * SwingSpeed;
+						_swungByPlayer = false; // holographic push opens the door cleanly without slamming enemies down
+					}
+				}
+				continue;
+			}
 			if (body is not Character who || who.IsDead || who.IsDown)
 				continue;
 

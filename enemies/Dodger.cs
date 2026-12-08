@@ -67,7 +67,7 @@ public partial class Dodger : Enemy
 	// there's room there, else this side, else on the spot.
 	private void Spin(Vector2 shot)
 	{
-		Vector2 toYou = Target != null ? GlobalPosition.DirectionTo(Target.GlobalPosition) : -shot;
+		Vector2 toYou = CurrentTarget != null ? GlobalPosition.DirectionTo(CurrentTarget.GlobalPosition) : -shot;
 		float lean = Mathf.Tan(Mathf.DegToRad(DodgeAngle));
 		_dodgeDirection = Vector2.Zero;
 		foreach (float side in new[] { -_lastSide, _lastSide })

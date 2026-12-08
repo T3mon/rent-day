@@ -75,6 +75,9 @@ public partial class Enemy : Character
 	internal static readonly List<Enemy> All = new();
 
 	private Player _player;
+	private Node2D _target;          // active sight target: prefers a visible Decoy over _player
+	private float _dazeLeft;         // seconds left disoriented after shooting a shattering decoy
+	private AnimatedSprite2D _dazeOverlay;
 	private AudioStreamPlayer2D _wallSound;
 	private StringName _poseName;   // Pose's animation ("smoke"...); null = none
 	private bool _alerted;          // knows you're around
@@ -101,8 +104,10 @@ public partial class Enemy : Character
 	private int _leftTurned;        // following a wall: degrees turned left since the last right turn
 	private bool _crossing;         // following a wall: let go of it, walking straight on to the next one
 
-	// Who he's after.
+	// Who he's after: a visible Decoy takes priority over the real player.
 	protected Player Target => _player;
+	protected Node2D CurrentTarget => _target != null && GodotObject.IsInstanceValid(_target) ? _target : _player;
+	public bool IsDazed => _dazeLeft > 0f;
 
 	// Can't be knocked down or grabbed: punches, door slams and thrown things do nothing (the dog).
 	public virtual bool KnockProof => false;
@@ -152,13 +157,30 @@ public partial class Enemy : Character
 			_poseName = null; // a pose his look doesn't have (a heavy smoking): he just stands
 		_wallSound = new AudioStreamPlayer2D { Stream = WallHit };
 		AddChild(_wallSound);
+		_dazeOverlay = DecoyEffect.CreateDazeOverlay();
+		AddChild(_dazeOverlay);
 	}
 
 	// A bang within earshot (a gunshot, a bark), whether or not he comes to look (see Hear): it puts a dodger on guard.
 	public virtual void HearBang() { }
 
-	// Onto you, with you in his sight right now (calm, he only notices you after a moment: see Notices).
-	protected bool Watching => _alerted && _player != null && CanSeePlayer();
+	// Briefly disorients the enemy when a decoy shatters in front of him: flinches, resets aim, and shows glitch sparks.
+	public void Daze(float seconds, Vector2 from)
+	{
+		if (IsDead || IsDown || Pinned)
+			return;
+		_dazeLeft = Mathf.Max(_dazeLeft, seconds);
+		_reactionLeft = Mathf.Max(_reactionLeft, seconds * 0.75f);
+		_alerted = true;
+		_checkSpot = from;
+		_checkSpread = SearchSpread;
+		_searchLeft = SearchTime;
+		_target = null;
+		Flinch((GlobalPosition - from).Normalized(), 3f, bleed: false);
+	}
+
+	// Onto you (or a decoy), with a target in his sight right now (calm, he only notices after a moment: see Notices).
+	protected bool Watching => _alerted && FindVisibleTarget() != null;
 
 	// A gunshot went off within earshot, at `where`.
 	public void Hear(Vector2 where)
@@ -178,6 +200,9 @@ public partial class Enemy : Character
 		if (IsDead || Pinned)
 		{
 			IdlePose = null;
+			_dazeLeft = 0f;
+			if (_dazeOverlay != null)
+				_dazeOverlay.Visible = false;
 			return;
 		}
 
@@ -188,6 +213,9 @@ public partial class Enemy : Character
 
 		if (IsDown)
 		{
+			_dazeLeft = 0f;
+			if (_dazeOverlay != null)
+				_dazeOverlay.Visible = false;
 			// Knocked flat: slide to a stop. When he gets up, he knows you're around.
 			_stepOut = null;
 			CollisionMask = Layers.World | Layers.Furniture;
@@ -219,19 +247,32 @@ public partial class Enemy : Character
 			return;
 		}
 
-		if (_player == null || _player.IsDead)
-			Velocity = Vector2.Zero;
-		else if (CarriesWeapons && !HasWeapon)
-			GoForAGun(dt);
-		else if (Notices(dt))
+		if (_dazeLeft > 0f)
 		{
-			Spotted();
-			Attack(dt);
+			_dazeLeft = Mathf.Max(_dazeLeft - dt, 0f);
+			if (_dazeOverlay != null)
+				_dazeOverlay.Visible = _dazeLeft > 0f;
+			Velocity = Velocity.MoveToward(Vector2.Zero, 800f * dt);
+			LookAround = true;
 		}
-		else if (_checkSpot is Vector2 spot)
-			Search(spot, dt);
 		else
-			FollowRoutine(dt);
+		{
+			if (_dazeOverlay != null && _dazeOverlay.Visible)
+				_dazeOverlay.Visible = false;
+			if (_player == null || _player.IsDead)
+				Velocity = Vector2.Zero;
+			else if (CarriesWeapons && !HasWeapon)
+				GoForAGun(dt);
+			else if (Notices(dt))
+			{
+				Spotted();
+				Attack(dt);
+			}
+			else if (_checkSpot is Vector2 spot)
+				Search(spot, dt);
+			else
+				FollowRoutine(dt);
+		}
 
 		StringName pose = _alerted || Velocity != Vector2.Zero ? null : CalmPose;
 		// Furniture doesn't stop him while he's in it (sitting in a couch); elsewhere it does.
@@ -240,8 +281,8 @@ public partial class Enemy : Character
 		CollisionMask = _stepOut != null ? 0 : Layers.World | (throughFurniture ? 0 : Layers.Furniture);
 		if (Pose == Idle.Smoke && IdlePose != null && pose == null && _alerted) // flicks the cigarette away
 			Shell.Eject(this, GlobalPosition + Vector2.Down.Rotated(Visual.GlobalRotation) * 12f, Visual.GlobalRotation, Colors.White);
-		if (Pose == Idle.Drink && IdlePose != null && pose == null && _alerted) // throws his bottle at you
-			Bottle.Throw(this, GlobalPosition + new Vector2(2f, 11f).Rotated(Visual.GlobalRotation), _player?.GlobalPosition ?? GlobalPosition + Vector2.Right.Rotated(Visual.GlobalRotation));
+		if (Pose == Idle.Drink && IdlePose != null && pose == null && _alerted) // throws his bottle at whoever alerted him
+			Bottle.Throw(this, GlobalPosition + new Vector2(2f, 11f).Rotated(Visual.GlobalRotation), CurrentTarget?.GlobalPosition ?? GlobalPosition + Vector2.Right.Rotated(Visual.GlobalRotation));
 		if (IdlePose != null && pose == null && GetUpAnimation() is string getUp)
 			Act(getUp);
 		IdlePose = pose;
@@ -321,49 +362,50 @@ public partial class Enemy : Character
 		_searchLeft = SearchTime;
 	}
 
-	// He sees you: he knows you're around, and if he loses you, he'll look where he saw you last.
+	// He sees you (or a decoy): he knows someone's around, and if he loses sight, he'll check where he saw them last.
 	private void Spotted()
 	{
 		_seesYou = true;
 		_alerted = true;
-		_checkSpot = _player.GlobalPosition;
+		_checkSpot = CurrentTarget.GlobalPosition;
 		_checkSpread = SearchSpread;
 		_searchLeft = SearchTime;
 		_goingBack = false;
 	}
 
-	// He sees you: stand still, turn to aim, and shoot once his reaction time has passed. (A dog charges instead.)
+	// He sees his target: stand still, turn to aim, and shoot once his reaction time has passed. (A dog charges instead.)
 	protected virtual void Attack(float dt)
 	{
+		Vector2 targetPos = CurrentTarget.GlobalPosition;
 		if (_reactionLeft < 0f)
 		{
-			_reactionLeft = ReactionFor(_player.GlobalPosition);
+			_reactionLeft = ReactionFor(targetPos);
 			Startle(); // just the look: the reaction time stays the same
 		}
 
 		Velocity = Vector2.Zero;
-		Vector2 toYou = _player.GlobalPosition - GlobalPosition;
-		float aim = toYou.Angle();
+		Vector2 toTarget = targetPos - GlobalPosition;
+		float aim = toTarget.Angle();
 		Visual.Rotation = Mathf.RotateToward(Visual.Rotation, aim, Mathf.DegToRad(TurnSpeed) * dt);
-		_reactionLeft = Mathf.Max(_reactionLeft - dt, 0f); // one reaction: then he keeps at it at his weapon's pace while he sees you
+		_reactionLeft = Mathf.Max(_reactionLeft - dt, 0f); // one reaction: then he keeps at it at his weapon's pace while he sees his target
 
 		if (Gun.Data.Melee)
 		{
 			if (_reactionLeft > 0f)
 				return;
-			if (toYou.Length() > SwingRange)
-				RunTo(_player.GlobalPosition, ChargeSpeed, dt);
+			if (toTarget.Length() > SwingRange)
+				RunTo(targetPos, ChargeSpeed, dt);
 			Visual.Rotation = aim;
-			if (toYou.Length() <= SwingRange && DevSettings.Current.EnemiesShoot)
+			if (toTarget.Length() <= SwingRange && DevSettings.Current.EnemiesShoot)
 				TrySwing();
 			return;
 		}
 
-		// Then he walks at you while he shoots, around walls and furniture, still aiming at you.
-		if (_reactionLeft <= 0f && toYou.Length() > StandOff)
+		// Then he walks at his target while he shoots, around walls and furniture, still aiming.
+		if (_reactionLeft <= 0f && toTarget.Length() > StandOff)
 		{
 			float facing = Visual.Rotation;
-			RunTo(_player.GlobalPosition, ChaseSpeed, dt);
+			RunTo(targetPos, ChaseSpeed, dt);
 			Visual.Rotation = facing;
 		}
 
@@ -552,10 +594,10 @@ public partial class Enemy : Character
 
 		if (nearest == null)
 		{
-			// Nothing to grab: just watch you (enemies never punch).
+			// Nothing to grab: just watch whoever he sees (enemies never punch).
 			Velocity = Vector2.Zero;
-			if (CanSeePlayer())
-				Visual.LookAt(_player.GlobalPosition);
+			if (FindVisibleTarget() is Node2D seen)
+				Visual.LookAt(seen.GlobalPosition);
 			return;
 		}
 
@@ -667,13 +709,14 @@ public partial class Enemy : Character
 	}
 
 	// Once he knows you're around he watches all the time. Calm, he only looks around now and then
-	// (enemies not all at once), and after spotting you carries on for a moment before he reacts.
+	// (enemies not all at once), and after spotting a target carries on for a moment before he reacts.
 	private bool Notices(float dt)
 	{
 		if (_alerted)
 		{
 			_noticeLeft = -1f;
-			return CanSeePlayer();
+			_target = FindVisibleTarget();
+			return _target != null;
 		}
 		if (_noticeLeft < 0f)
 		{
@@ -683,29 +726,63 @@ public partial class Enemy : Character
 			if (_lookLeft > 0f)
 				return false;
 			_lookLeft = LookEvery;
-			if (!CanSeePlayer())
+			Node2D seen = FindVisibleTarget();
+			if (seen == null)
 				return false;
+			_target = seen;
 			_noticeLeft = NoticeTime;
 		}
 		_noticeLeft -= dt;
 		if (_noticeLeft > 0f)
 			return false;
-		// He's onto you: if you've slipped out of sight meanwhile, he goes to where you are now.
+		// He's onto the target: if they've slipped out of sight meanwhile, he checks where they are now.
 		_noticeLeft = -1f;
 		_alerted = true;
-		_checkSpot = _player.GlobalPosition;
+		_target = FindVisibleTarget();
+		_checkSpot = (_target ?? _player).GlobalPosition;
 		_checkSpread = SearchSpread;
 		_searchLeft = SearchTime;
-		return CanSeePlayer();
+		return _target != null;
 	}
 
-	private bool CanSeePlayer()
+	// Returns the active sight target: a visible Decoy draws attention away from the player unless the player
+	// is right in this enemy's face and much closer.
+	private Node2D FindVisibleTarget()
 	{
 		if (!DevSettings.Current.EnemiesSeeYou)
-			return false;
+			return null;
 
-		Vector2 toPlayer = _player.GlobalPosition - GlobalPosition;
-		return toPlayer.Length() <= SightRange && ClearView(_player.GlobalPosition);
+		float rangeSq = SightRange * SightRange;
+		Decoy seenDecoy = null;
+		float bestDecoyDistSq = float.MaxValue;
+		for (int index = 0; index < Decoy.All.Count; index++)
+		{
+			Decoy decoy = Decoy.All[index];
+			if (decoy.IsPopping)
+				continue;
+			float distSq = GlobalPosition.DistanceSquaredTo(decoy.GlobalPosition);
+			if (distSq <= rangeSq && distSq < bestDecoyDistSq && ClearView(decoy.GlobalPosition))
+			{
+				seenDecoy = decoy;
+				bestDecoyDistSq = distSq;
+			}
+		}
+
+		bool seesPlayer = _player != null && !_player.IsDead
+			&& GlobalPosition.DistanceSquaredTo(_player.GlobalPosition) <= rangeSq
+			&& ClearView(_player.GlobalPosition);
+
+		if (seenDecoy != null)
+		{
+			if (seesPlayer)
+			{
+				float playerDistSq = GlobalPosition.DistanceSquaredTo(_player.GlobalPosition);
+				if (playerDistSq < 32f * 32f && playerDistSq < bestDecoyDistSq * 0.5f)
+					return _player;
+			}
+			return seenDecoy;
+		}
+		return seesPlayer ? _player : null;
 	}
 
 	// A ray from him to the spot that only notices walls and doors (and `alsoStops`). If it hits nothing,

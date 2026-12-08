@@ -58,6 +58,7 @@ public partial class TestRunner : SceneTree
 		await BarrierAbsorbsHit();
 		await BlinkPhasesThroughWall();
 		await SkillWheelTriggersSkill();
+		await DecoyDistractsAndShatters();
 		await RainStaysOutdoors();
 	}
 
@@ -528,12 +529,12 @@ public partial class TestRunner : SceneTree
 		if (!wheel.IsOpen || !player.SkillWheelOpen)
 			problems.Add("skill wheel didn't open");
 
-		// Slot 1 (Barrier) sits at +30 degrees (down-right from center); hovering inside deadzone returns -1.
+		// Slot 1 (Barrier) resolves cleanly from its slot center; hovering inside deadzone returns -1.
 		if (wheel.HoveredSlot(center + Vector2.Right * 4f) != -1)
 			problems.Add("center deadzone didn't return -1");
-		int barrierSlot = wheel.HoveredSlot(center + Vector2.FromAngle(Mathf.Pi / 6f) * 32f);
+		int barrierSlot = wheel.HoveredSlot(wheel.SlotCenterFor(1));
 		if (barrierSlot != 1)
-			problems.Add($"expected Barrier slot 1 down-right, got {barrierSlot}");
+			problems.Add($"expected Barrier slot 1, got {barrierSlot}");
 
 		// Triggering Dash directly via slot 0 (12 o'clock) works cleanly through the wheel.
 		wheel.Close(trigger: false);
@@ -546,7 +547,8 @@ public partial class TestRunner : SceneTree
 		// Modularity & scaling: dynamically adding skills up to 8 and 12 slots updates the wheel automatically,
 		// keeps every slot on-screen inside 400x225, and avoids overlapping cards.
 		int extraFired = 0;
-		for (int targetCount = 4; targetCount <= 12; targetCount++)
+		int baseCount = wheel.SlotCount;
+		for (int targetCount = baseCount + 1; targetCount <= 12; targetCount++)
 		{
 			int skillNum = targetCount;
 			player.RegisterSkill(new ActiveSkill(
@@ -580,6 +582,84 @@ public partial class TestRunner : SceneTree
 		}
 
 		Check("skill wheel opens, resolves hovered slots and deadzone, scales to many skills, and triggers cleanly", problems);
+		world.Free();
+		await Frames(1);
+	}
+
+	// Decoy (V): projects a walking phantom copy that redirects around walls, draws enemy attention
+	// away from the player, shatters when hit (dazing nearby enemies), and starts its cooldown.
+	private async Task DecoyDistractsAndShatters()
+	{
+		var world = new Node2D();
+		Root.AddChild(world);
+		CurrentScene = world;
+
+		// Build a wall 40 px ahead of the decoy's path to verify wall-redirect steering.
+		var wall = new StaticBody2D { CollisionLayer = Layers.World, CollisionMask = 0, Position = new Vector2(44f, 0f) };
+		wall.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(12f, 120f) } });
+		world.AddChild(wall);
+
+		var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+		player.DecoyDuration = 4f;
+		player.DecoyCooldown = 0.5f;
+		world.AddChild(player);
+
+		// Place an enemy on the right side facing away from the player, within sight of the decoy's corridor.
+		var enemy = GD.Load<PackedScene>("res://enemies/enemy.tscn").Instantiate<Enemy>();
+		enemy.Position = new Vector2(16f, -64f);
+		enemy.FacingDegrees = 0f;
+		enemy.LookEvery = 0.05f;
+		enemy.NoticeTime = 0.05f;
+		enemy.ReactionTime = 0.05f;
+		enemy.FarReaction = 0f;
+		enemy.BehindReaction = 0f;
+		enemy.RandomReaction = 0f;
+		world.AddChild(enemy);
+
+		await Frames(2);
+		var problems = new List<string>();
+
+		// Cast decoy straight right toward the wall.
+		if (!player.TryDecoy(Vector2.Right) || !player.DecoyUp || player.ActiveDecoy == null)
+			problems.Add("TryDecoy didn't spawn an active decoy");
+
+		Decoy decoy = player.ActiveDecoy;
+		Vector2 startHeading = decoy?.Heading ?? Vector2.Zero;
+
+		// Step forward so the decoy walks into the wall and redirects along the open corridor.
+		await Frames(32);
+		if (decoy == null || !GodotObject.IsInstanceValid(decoy))
+			problems.Add("decoy vanished before testing wall redirect");
+		else if (decoy.WallTurns < 1 || Mathf.Abs(decoy.Heading.Dot(startHeading)) > 0.5f)
+			problems.Add($"decoy didn't turn off the wall (turns={decoy.WallTurns}, heading={decoy.Heading})");
+
+		// Hit the decoy with an enemy bullet and verify it shatters, dazes the nearby enemy, and starts cooldown.
+		if (decoy != null && GodotObject.IsInstanceValid(decoy) && !decoy.IsPopping)
+		{
+			decoy.GlobalPosition = enemy.GlobalPosition + new Vector2(0f, 44f);
+			await Frames(2); // let physics sync the repositioned body
+			if (GodotObject.IsInstanceValid(decoy) && !decoy.IsPopping)
+			{
+				var bullet = GD.Load<PackedScene>("res://weapons/bullet.tscn").Instantiate<Bullet>();
+				bullet.CollisionMask = Layers.World | Layers.Player | Layers.Doors | Layers.Glass;
+				bullet.GlobalPosition = decoy.GlobalPosition - Vector2.Right * 14f;
+				world.AddChild(bullet);
+				await Frames(6);
+			}
+			if (GodotObject.IsInstanceValid(decoy) && !decoy.IsPopping)
+				problems.Add("enemy bullet didn't shatter the decoy");
+			if (!enemy.IsDazed)
+				problems.Add("shattering decoy didn't daze the nearby enemy");
+		}
+
+		// Wait out shatter hold + short test cooldown and verify Decoy recharges cleanly.
+		await Frames(45);
+		if (player.DecoyUp)
+			problems.Add("DecoyUp stayed true after shatter");
+		if (player.DecoyWait > 0f)
+			problems.Add($"DecoyWait didn't finish recharging ({player.DecoyWait:0.00}s left)");
+
+		Check("decoy walks forward, steers off walls, shatters on enemy hit, dazes nearby enemies, and recharges", problems);
 		world.Free();
 		await Frames(1);
 	}

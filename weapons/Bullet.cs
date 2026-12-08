@@ -95,6 +95,13 @@ public partial class Bullet : Area2D
 			return; // and flies on
 		}
 
+		if (body is Decoy decoy)
+		{
+			decoy.Hit(Transform.X);
+			QueueFree();
+			return;
+		}
+
 		// Anyone killable (player or enemy) dies, unless an enemy held up in front takes it; a wall just stops
 		// the bullet, a door also gets pushed.
 		if (body is Character target)
