@@ -44,6 +44,9 @@ public partial class Main : Node2D
 	private Control _dash;
 	private float _dashGlow; // seconds the dash tile stays up, fully lit, after it recharges
 	private static readonly Texture2D DashIcon = GD.Load<Texture2D>("res://art/icons/dash.png"); // 14 px
+	private Control _barrier;
+	private float _barrierGlow; // seconds the barrier tile stays up, fully lit, after it recharges
+	private static readonly Texture2D BarrierIcon = GD.Load<Texture2D>("res://art/icons/barrier.png"); // 14 px
 	private ColorRect _slowLook;
 	private ShaderMaterial _slowShader;
 	private float _slowFade; // 0..1, how far slow motion's look is in
@@ -87,6 +90,9 @@ public partial class Main : Node2D
 		_dash = new Control { Name = "Dash", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
 		_dash.Draw += DrawDash;
 		GetNode("HUD").AddChild(_dash);
+		_barrier = new Control { Name = "Barrier", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_barrier.Draw += DrawBarrier;
+		GetNode("HUD").AddChild(_barrier);
 		_battery = new Control { Name = "SlowMeter", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
 		_battery.Draw += DrawBattery;
 		GetNode("HUD").AddChild(_battery);
@@ -271,7 +277,7 @@ public partial class Main : Node2D
 
 		UpdateAmmo();
 		UpdateBattery();
-		UpdateDash(delta);
+		UpdateAbilities(delta);
 		UpdateSlowLook(delta);
 		if (Music.Started != _songShown) // a new floor song: say what's playing
 		{
@@ -319,17 +325,37 @@ public partial class Main : Node2D
 		_battery.QueueRedraw();
 	}
 
-	// Top-left corner, while it recharges (and you're alive): the dash, lit for a moment more once it's ready.
-	// The battery moves over beside it, notes go below.
-	private void UpdateDash(double delta)
+	// Top-left corner, while active or recharging (and you're alive): the dash and barrier tiles, lit for
+	// a moment more once ready. Visible tiles pack left-to-right, the battery sits beside them, notes below.
+	private void UpdateAbilities(double delta)
 	{
-		bool waiting = !_player.IsDead && _player.DashWait > 0f;
-		_dashGlow = waiting ? 0.3f : _player.IsDead ? 0f : Mathf.Max(_dashGlow - (float)delta, 0f);
-		_dash.Visible = waiting || _dashGlow > 0f;
+		float dt = (float)delta;
+		bool dashWaiting = !_player.IsDead && _player.DashWait > 0f;
+		_dashGlow = dashWaiting ? 0.3f : _player.IsDead ? 0f : Mathf.Max(_dashGlow - dt, 0f);
+		_dash.Visible = dashWaiting || _dashGlow > 0f;
 		if (_dash.Visible)
-			_dash.QueueRedraw(); // the seconds count down
-		_battery.Position = _dash.Visible ? new Vector2(8 + Tile + 6, 11) : new Vector2(8, 8);
-		_note.Position = new Vector2(16, _dash.Visible ? 8 + Tile + 18 : _battery.Visible ? 20 : 6);
+			_dash.QueueRedraw();
+
+		bool barrierBusy = !_player.IsDead && (_player.BarrierUp || _player.BarrierWait > 0f);
+		_barrierGlow = barrierBusy ? 0.3f : _player.IsDead ? 0f : Mathf.Max(_barrierGlow - dt, 0f);
+		_barrier.Visible = barrierBusy || _barrierGlow > 0f;
+		if (_barrier.Visible)
+			_barrier.QueueRedraw();
+
+		float nextX = 8f;
+		if (_dash.Visible)
+		{
+			_dash.Position = new Vector2(nextX, 8f);
+			nextX += Tile + 6f;
+		}
+		if (_barrier.Visible)
+		{
+			_barrier.Position = new Vector2(nextX, 8f);
+			nextX += Tile + 6f;
+		}
+		bool anyTile = _dash.Visible || _barrier.Visible;
+		_battery.Position = anyTile ? new Vector2(nextX, 11f) : new Vector2(8f, 8f);
+		_note.Position = new Vector2(16f, anyTile ? 8f + Tile + 18f : _battery.Visible ? 20f : 6f);
 	}
 
 	// The look every ability's recharge will share: a square with its shadow, like the battery, the icon under a
@@ -337,21 +363,24 @@ public partial class Main : Node2D
 	// a keycap as in the controls menu, never wider than the square.
 	private const int Tile = 16;
 
-	private void DrawDash()
+	private void DrawDash() => DrawAbilityTile(_dash, DashIcon, _player.DashWait, _player.DashCooldown, "dash", active: false);
+
+	private void DrawBarrier() => DrawAbilityTile(_barrier, BarrierIcon, _player.BarrierWait, _player.BarrierCooldown, "barrier", active: _player.BarrierUp);
+
+	private void DrawAbilityTile(Control tile, Texture2D icon, float wait, float cooldown, string action, bool active)
 	{
-		_dash.DrawRect(new Rect2(2, 2, Tile, Tile), Style.Ink);
-		_dash.DrawRect(new Rect2(0, 0, Tile, Tile), Style.Soft);
-		_dash.DrawRect(new Rect2(1, 1, Tile - 2, Tile - 2), Style.Ink);
-		_dash.DrawTextureRect(DashIcon, new Rect2(1, 1, Tile - 2, Tile - 2), false);
-		float wait = _player.DashWait;
+		tile.DrawRect(new Rect2(2, 2, Tile, Tile), Style.Ink);
+		tile.DrawRect(new Rect2(0, 0, Tile, Tile), active ? new Color(0.992f, 0.933f, 0.510f) : Style.Soft);
+		tile.DrawRect(new Rect2(1, 1, Tile - 2, Tile - 2), Style.Ink);
+		tile.DrawTextureRect(icon, new Rect2(1, 1, Tile - 2, Tile - 2), false);
 		if (wait > 0f)
-			_dash.DrawColoredPolygon(Wedge(wait / _player.DashCooldown), Style.Ink with { A = 0.7f });
-		DrawKeycap(FitKey(Menu.KeyName("dash", 0)));
+			tile.DrawColoredPolygon(Wedge(wait / cooldown), Style.Ink with { A = 0.7f });
+		DrawKeycap(tile, FitKey(Menu.KeyName(action, 0)));
 		if (wait <= 0f)
 			return;
 		string seconds = Mathf.CeilToInt(wait).ToString();
-		_dash.DrawStringOutline(Style.OsdFont, new Vector2(0, 13), seconds, HorizontalAlignment.Center, Tile, 16, 3, Style.Ink);
-		_dash.DrawString(Style.OsdFont, new Vector2(0, 13), seconds, HorizontalAlignment.Center, Tile, 16, Style.Soft);
+		tile.DrawStringOutline(Style.OsdFont, new Vector2(0, 13), seconds, HorizontalAlignment.Center, Tile, 16, 3, Style.Ink);
+		tile.DrawString(Style.OsdFont, new Vector2(0, 13), seconds, HorizontalAlignment.Center, Tile, 16, Style.Soft);
 	}
 
 	// The share still to recharge (1 down to 0) as a pie over the icon, from 12 o'clock round to where the sweep
@@ -373,21 +402,21 @@ public partial class Main : Node2D
 	}
 
 	// Under the square: a white keycap with its shadow. Space shows as the space bar's bracket, since no word fits.
-	private void DrawKeycap(string key)
+	private void DrawKeycap(Control tile, string key)
 	{
 		if (key == "")
 			return;
 		float w = key == "SPACE" ? 12 : KeyWidth(key), x = Mathf.Round((Tile - w) / 2);
-		_dash.DrawRect(new Rect2(x + 1, Tile + 3, w, 10), Style.Ink);
-		_dash.DrawRect(new Rect2(x, Tile + 2, w, 10), Colors.White);
+		tile.DrawRect(new Rect2(x + 1, Tile + 3, w, 10), Style.Ink);
+		tile.DrawRect(new Rect2(x, Tile + 2, w, 10), Colors.White);
 		if (key != "SPACE")
 		{
-			_dash.DrawString(Style.SmallFont, new Vector2(x, Tile + 10), key, HorizontalAlignment.Center, w, 8, Style.Ink);
+			tile.DrawString(Style.SmallFont, new Vector2(x, Tile + 10), key, HorizontalAlignment.Center, w, 8, Style.Ink);
 			return;
 		}
-		_dash.DrawRect(new Rect2(x + 3, Tile + 5, 1, 4), Style.Ink);
-		_dash.DrawRect(new Rect2(x + 3, Tile + 8, 6, 1), Style.Ink);
-		_dash.DrawRect(new Rect2(x + 8, Tile + 5, 1, 4), Style.Ink);
+		tile.DrawRect(new Rect2(x + 3, Tile + 5, 1, 4), Style.Ink);
+		tile.DrawRect(new Rect2(x + 3, Tile + 8, 6, 1), Style.Ink);
+		tile.DrawRect(new Rect2(x + 8, Tile + 5, 1, 4), Style.Ink);
 	}
 
 	private static float KeyWidth(string key) => Mathf.Round(Style.SmallFont.GetStringSize(key, HorizontalAlignment.Left, -1, 8).X) + 2;

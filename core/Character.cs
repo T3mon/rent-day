@@ -228,6 +228,9 @@ public partial class Character : CharacterBody2D
 	{
 		if (IsDead || this is Player { Dodging: true } || (this is Player && DevSettings.Current.GodMode)) // testing: you can't die
 			return;
+		// An active barrier sphere eats one lethal attack (including all pellets of a shotgun blast) and shatters.
+		if (lethal && this is Player protectedPlayer && protectedPlayer.TryAbsorbHit(hitDirection))
+			return;
 		IsDead = true;
 		Velocity = Vector2.Zero;
 

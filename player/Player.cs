@@ -66,6 +66,16 @@ public partial class Player : Character
 	public float DashWait { get; private set; } // seconds until you can dash again; 0 = ready
 	public override bool Dodging => _dashLeft > 0f;
 
+	// Barrier ("barrier", Q): a temporary sphere around you that absorbs one lethal attack (bullet, shotgun
+	// blast, melee swing, or dog bite) and shatters visually. Cooldown starts once it breaks or fades out.
+	[Export] public float BarrierTime = 2.5f;      // seconds the barrier stays up
+	[Export] public float BarrierCooldown = 10f;   // seconds before you can raise it again
+	[Export] public float BarrierGrace = 0.15f;    // post-pop grace so multi-pellet shotgun blasts don't kill on pellet #2
+
+	public float BarrierLeft { get; private set; } // seconds left active; > 0 = barrier is up
+	public float BarrierWait { get; private set; } // seconds until ready again; 0 = ready
+	public bool BarrierUp => BarrierLeft > 0f;
+
 	private const float ShieldAhead = 12f;     // how far in front of you he's held
 	private static readonly Vector2 ShieldGunHand = new(15f, 11f); // the gun out past his right shoulder, not over his head
 	private static readonly AudioStream NeckSnap = GD.Load<AudioStream>("res://audio/neck_snap.wav");
@@ -98,6 +108,9 @@ public partial class Player : Character
 	private static readonly (float At, Vector2 Size)[] DashSmush = { (0f, Vector2.One), (0.1f, new(0.75f, 1.25f)),
 		(0.28f, new(1.35f, 0.8f)), (0.62f, new(1.3f, 0.82f)), (0.8f, new(0.8f, 1.2f)), (0.93f, new(1.05f, 0.95f)), (1f, Vector2.One) };
 	private AudioStreamPlayer2D _dashSound;
+	private Barrier _barrierVisual;
+	private AudioStreamPlayer2D _barrierSound;
+	private float _barrierGraceLeft;
 
 	public override void _Ready()
 	{
@@ -113,9 +126,16 @@ public partial class Player : Character
 		_legsPicture = GetNode<Node2D>("Legs");
 		_dashSound = new AudioStreamPlayer2D { Stream = DashWhoosh, VolumeDb = 6f }; // the recordings are quiet
 		AddChild(_dashSound);
+		_barrierVisual = new Barrier { ZIndex = 1, Visible = false }; // drawn just over the player sprite
+		AddChild(_barrierVisual);
+		_barrierSound = new AudioStreamPlayer2D { Stream = DashWhoosh, VolumeDb = 4f, PitchScale = 1.35f };
+		AddChild(_barrierSound);
 		Died += () => DropShield(Visual.Transform.X); // shot from behind: he goes down with you
 		Died += () =>
 		{
+			BarrierLeft = 0f;
+			_barrierGraceLeft = 0f;
+			_barrierVisual.SetActive(0f);
 			EndSlowMotion();
 			LiftOverSlowLook(); // back down: your body lies with the others
 		};
@@ -127,6 +147,7 @@ public partial class Player : Character
 		int lift = SlowMotion.On ? 5 : 0; // 4 + 5
 		if (Visual.ZIndex != lift)
 			Visual.ZIndex = _legsPicture.ZIndex = lift;
+		_barrierVisual.ZIndex = lift + 1; // stays over the player both normally and in slow motion
 	}
 
 	// A restart, the stairs or a load: the next floor starts at normal speed.
@@ -156,6 +177,7 @@ public partial class Player : Character
 		float dt = (float)delta;
 		UpdateSlowMotion(1f / Engine.PhysicsTicksPerSecond); // ticks keep coming 60 times a real second, at any game speed
 		UpdateSwing(dt);
+		UpdateBarrier(dt);
 		DashWait = Mathf.Max(DashWait - dt, 0f);
 		_dashLeft -= dt;
 		Vector2 smush = Dodging ? SmushAt(DashSmush, 1f - _dashLeft / DashTime) : Vector2.One;
@@ -178,6 +200,14 @@ public partial class Player : Character
 
 		// WASD -> a direction. Right = (1, 0), up-left = (-0.7, -0.7), nothing held = (0, 0).
 		Vector2 direction = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+
+		if (Input.IsActionJustPressed("barrier") && BarrierWait <= 0f && !BarrierUp && !Dodging)
+		{
+			BarrierLeft = BarrierTime;
+			_barrierVisual.SetActive(BarrierLeft);
+			_barrierSound.PitchScale = 1.35f;
+			_barrierSound.Play();
+		}
 
 		if (Input.IsActionJustPressed("dash") && DashWait <= 0f && _shield == null)
 		{
@@ -264,6 +294,39 @@ public partial class Player : Character
 
 		if (Input.IsActionJustPressed("execute"))
 			StartExecution();
+	}
+
+	// Counts down the active barrier window, its post-pop grace, and its recharge cooldown.
+	private void UpdateBarrier(float dt)
+	{
+		_barrierGraceLeft = Mathf.Max(_barrierGraceLeft - dt, 0f);
+		if (BarrierLeft > 0f)
+		{
+			BarrierLeft = Mathf.Max(BarrierLeft - dt, 0f);
+			_barrierVisual.SetActive(BarrierLeft);
+			if (BarrierLeft <= 0f)
+				BarrierWait = DevSettings.Current.NoCooldowns ? 0f : BarrierCooldown;
+		}
+		else
+			BarrierWait = Mathf.Max(BarrierWait - dt, 0f);
+	}
+
+	// Absorbs one lethal attack while the barrier is up (plus a short grace window for multi-pellet blasts).
+	public bool TryAbsorbHit(Vector2 hitDirection)
+	{
+		if (_barrierGraceLeft > 0f)
+			return true;
+		if (BarrierLeft <= 0f)
+			return false;
+		BarrierLeft = 0f;
+		_barrierGraceLeft = BarrierGrace;
+		BarrierWait = DevSettings.Current.NoCooldowns ? 0f : BarrierCooldown;
+		_barrierVisual.Shatter(GlobalPosition);
+		_barrierSound.PitchScale = 0.72f;
+		_barrierSound.Play();
+		ShakeCamera.Shake(2.2f);
+		HitStop.Freeze(this, 0.04f);
+		return true;
 	}
 
 	// Alt held: slow motion while the meter lasts. Let go (or run dry) and it ends; it starts again only on a

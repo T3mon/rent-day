@@ -55,6 +55,7 @@ public partial class TestRunner : SceneTree
 		await DeathScreenShows();
 		await RewindPlaysBack();
 		await KatanaComboAndThrowKill();
+		await BarrierAbsorbsHit();
 	}
 
 	private async Task Frames(int n)
@@ -382,6 +383,53 @@ public partial class TestRunner : SceneTree
 		}
 
 		Check("katana 3-hit lunge combo, 2x reach, and detailed throw-kill animation work", problems);
+		world.Free();
+		await Frames(1);
+	}
+
+	// Barrier (Q): absorbs one lethal attack (including a full shotgun blast), starts cooldown,
+	// and cannot be re-raised while recharging; after the short grace window a second hit kills you.
+	private async Task BarrierAbsorbsHit()
+	{
+		var world = new Node2D();
+		Root.AddChild(world);
+		CurrentScene = world;
+		var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+		world.AddChild(player);
+		await Frames(2);
+
+		var problems = new List<string>();
+		await Press("barrier");
+		if (!player.BarrierUp)
+			problems.Add("the barrier key didn't raise the barrier");
+
+		// A full 5-pellet shotgun blast should be eaten as one attack without killing the player.
+		for (int i = -2; i <= 2; i++)
+		{
+			Bullet pellet = Shoot(player, Vector2.Right);
+			pellet.Blast = true;
+			pellet.Rotation += i * 0.04f;
+		}
+		await Frames(6);
+		if (player.IsDead)
+			problems.Add("a shotgun blast killed the player through an active barrier");
+		if (player.BarrierUp)
+			problems.Add("the barrier stayed up after absorbing a hit");
+		if (player.BarrierWait <= 0f)
+			problems.Add("the barrier didn't start its cooldown after popping");
+
+		await Press("barrier");
+		if (player.BarrierUp)
+			problems.Add("raised the barrier again before it recharged");
+
+		// Past the 0.15 s post-pop grace window (12 ticks at 60 fps), the next shot kills normally.
+		await Frames(12);
+		Shoot(player, Vector2.Right);
+		await Frames(6);
+		if (!player.IsDead)
+			problems.Add("a bullet didn't kill the player after the barrier was gone");
+
+		Check("the barrier eats one attack (shotgun blast included), recharges, and lets the next hit kill", problems);
 		world.Free();
 		await Frames(1);
 	}
