@@ -34,6 +34,8 @@ public partial class Door : Node2D
 	[Export] public float SlamSpeed = 210f;   // faster than this it floors enemies and ignores new pushes
 	[Export] public float MaxAngle = 135f;    // how far it opens either way (degrees); it bounces back off this
 
+	internal static readonly System.Collections.Generic.List<Door> All = new();
+
 	private float _length = 40f;
 	private float _angle; // degrees, 0 = closed
 	private float _spin;  // degrees per second, + swings toward the door's "down" side
@@ -42,6 +44,14 @@ public partial class Door : Node2D
 	private Node2D _panel;
 	private Area2D _sweep;
 	private AudioStreamPlayer2D _slamSound;
+
+	public override void _EnterTree()
+	{
+		if (!Engine.IsEditorHint())
+			All.Add(this);
+	}
+
+	public override void _ExitTree() => All.Remove(this);
 
 	public override void _Ready()
 	{

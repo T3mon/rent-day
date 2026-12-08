@@ -72,7 +72,7 @@ public partial class Enemy : Character
 	private const float ShoveSpeed = 90f;        // how hard, pixels per second, when right on top of each other
 
 	private static readonly AudioStream WallHit = GD.Load<AudioStream>("res://audio/wall_hit.wav");
-	private static readonly List<Enemy> All = new();
+	internal static readonly List<Enemy> All = new();
 
 	private Player _player;
 	private AudioStreamPlayer2D _wallSound;
@@ -288,9 +288,16 @@ public partial class Enemy : Character
 			Thrown = false; // slowed down: just sliding now
 			return;
 		}
-		Enemy hit = GetTree().GetNodesInGroup("enemies").OfType<Enemy>()
-			.FirstOrDefault(enemy => enemy != this && !enemy.IsDead && !enemy.IsDown && !enemy.Pinned && enemy.GlobalPosition.DistanceTo(GlobalPosition) < 16f
-				&& !enemy.Dodges(sliding.Normalized())); // a dodger spins out of the way
+		Enemy hit = null;
+		for (int i = 0; i < All.Count; i++)
+		{
+			Enemy e = All[i];
+			if (e != this && !e.IsDead && !e.IsDown && !e.Pinned && e.GlobalPosition.DistanceSquaredTo(GlobalPosition) < 256f && !e.Dodges(sliding.Normalized()))
+			{
+				hit = e;
+				break;
+			}
+		}
 		if (hit == null)
 			return;
 		hit.KnockDown(sliding.Normalized());
@@ -651,11 +658,9 @@ public partial class Enemy : Character
 
 		if (StayInRoom)
 		{
-			foreach (Node node in GetTree().GetNodesInGroup("doors"))
-			{
-				if (node is Door door && door.Crosses(GlobalPosition, GlobalPosition + direction * 14f, out _))
+			for (int i = 0; i < Door.All.Count; i++)
+				if (Door.All[i].Crosses(GlobalPosition, GlobalPosition + direction * 14f, out _))
 					return true;
-			}
 		}
 		return false;
 	}

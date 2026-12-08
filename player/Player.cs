@@ -293,10 +293,22 @@ public partial class Player : Character
 	// A bat or knife finishes a downed enemy itself; anything else in your hand is dropped beside you.
 	private void StartExecution()
 	{
-		var enemies = GetTree().GetNodesInGroup("enemies").OfType<Enemy>().Where(enemy => !enemy.IsDead).ToList();
-		_victim = enemies.FirstOrDefault(enemy => !enemy.IsDown && !enemy.KnockProof && !enemy.Blocks((enemy.GlobalPosition - GlobalPosition).Normalized()) && InSneakKillReach(enemy))
-			?? enemies.Where(enemy => enemy.IsDown && enemy.GlobalPosition.DistanceTo(GlobalPosition) <= ExecuteRange)
-				.MinBy(enemy => enemy.GlobalPosition.DistanceTo(GlobalPosition));
+		_victim = null;
+		Enemy downed = null;
+		float bestSq = ExecuteRange * ExecuteRange;
+		for (int i = 0; i < Enemy.All.Count; i++)
+		{
+			Enemy e = Enemy.All[i];
+			if (e.IsDead) continue;
+			if (!e.IsDown && !e.KnockProof && !e.Blocks((e.GlobalPosition - GlobalPosition).Normalized()) && InSneakKillReach(e))
+			{
+				_victim = e;
+				break;
+			}
+			float dSq = e.GlobalPosition.DistanceSquaredTo(GlobalPosition);
+			if (e.IsDown && dSq <= bestSq) { bestSq = dSq; downed = e; }
+		}
+		_victim ??= downed;
 		if (_victim == null)
 			return;
 
@@ -351,9 +363,14 @@ public partial class Player : Character
 	// Pick the nearest downed enemy in reach up off the floor and hold him in front of you.
 	private void GrabShield()
 	{
-		_shield = GetTree().GetNodesInGroup("enemies").OfType<Enemy>()
-			.Where(enemy => enemy.IsDown && !enemy.IsDead && enemy.GlobalPosition.DistanceTo(GlobalPosition) <= ExecuteRange)
-			.MinBy(enemy => enemy.GlobalPosition.DistanceTo(GlobalPosition));
+		_shield = null;
+		float bestSq = ExecuteRange * ExecuteRange;
+		for (int i = 0; i < Enemy.All.Count; i++)
+		{
+			Enemy e = Enemy.All[i];
+			float dSq = e.GlobalPosition.DistanceSquaredTo(GlobalPosition);
+			if (e.IsDown && !e.IsDead && dSq <= bestSq) { bestSq = dSq; _shield = e; }
+		}
 		if (_shield == null)
 			return;
 		_shield.Pinned = true;
