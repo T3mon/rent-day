@@ -201,18 +201,32 @@ public partial class Decoy : CharacterBody2D
 		}
 
 		// Drive hologram shader uniforms: fast projection reveal, subtle idle glitch ticks, wall-turn bursts, and final-second flicker.
+		// When Settings.Flashes is off, suppress rapid strobing/glitches and use a smooth steady fade instead.
 		float reveal = _popping ? 1f : Mathf.Clamp(_age / RevealTime, 0f, 1f);
 		_glitch = Mathf.MoveToward(_glitch, 0f, dt * 3.4f);
-		float idlePulse = (!_popping && (_age % 1.15f) < 0.09f) ? 0.35f : 0f;
-		float warnGlitch = !_popping && _lifeLeft < WarnTime
-			? (1f - _lifeLeft / WarnTime) * (0.45f + 0.35f * Mathf.Abs(Mathf.Sin(_age * 28f)))
-			: 0f;
-		float activeGlitch = _popping ? 1f : Mathf.Max(_glitch, Mathf.Max(idlePulse, warnGlitch));
-		float alphaScale = _popping
-			? Mathf.Clamp(_popLeft / ShatterHold, 0f, 1f)
-			: _lifeLeft < WarnTime
-				? 0.55f + 0.45f * Mathf.Abs(Mathf.Cos(_age * 24f))
-				: 1f;
+		float activeGlitch = 0f;
+		float alphaScale;
+		if (Settings.Flashes)
+		{
+			float idlePulse = (!_popping && (_age % 1.15f) < 0.09f) ? 0.35f : 0f;
+			float warnGlitch = !_popping && _lifeLeft < WarnTime
+				? (1f - _lifeLeft / WarnTime) * (0.45f + 0.35f * Mathf.Abs(Mathf.Sin(_age * 28f)))
+				: 0f;
+			activeGlitch = _popping ? 1f : Mathf.Max(_glitch, Mathf.Max(idlePulse, warnGlitch));
+			alphaScale = _popping
+				? Mathf.Clamp(_popLeft / ShatterHold, 0f, 1f)
+				: _lifeLeft < WarnTime
+					? 0.55f + 0.45f * Mathf.Abs(Mathf.Cos(_age * 24f))
+					: 1f;
+		}
+		else
+		{
+			alphaScale = _popping
+				? Mathf.Clamp(_popLeft / ShatterHold, 0f, 1f)
+				: _lifeLeft < WarnTime
+					? 0.35f + 0.65f * Mathf.Clamp(_lifeLeft / WarnTime, 0f, 1f)
+					: 1f;
+		}
 
 		_holoMaterial.SetShaderParameter("time", _age);
 		_holoMaterial.SetShaderParameter("reveal", reveal);

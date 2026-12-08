@@ -180,9 +180,11 @@ Gameplay rules are in [mechanics/](mechanics/).
   `Main.Continue` start a run; every floor start saves it (`Main.Checkpoint`: the floor and the gun you
   came with). Rules in [mechanics/saves.md](mechanics/saves.md).
 - **`core/Settings.cs`** (an autoload, so it runs before any scene): the player's settings in
-  `settings.json` next to the Saves folder, applied at start and on every change: window, vsync, the
-  Master, Music and Effects bus volumes, screen shake, flashes, and keys moved off their defaults. The
-  Settings page in `ui/Menu.cs` edits them. Rules in [mechanics/settings.md](mechanics/settings.md).
+  `settings.json` next to the Saves folder, applied at start and on every change: window, vsync, FPS cap,
+  brightness & colorblind filter (`ui/accessibility.gdshader` on a top `CanvasLayer`), crosshair colour,
+  difficulty & game speed, hold/toggle controls, visual bark alerts, Master/Music/Effects volumes, screen
+  shake, flashes, keys moved off their defaults, and full reset. The Settings page in `ui/Menu.cs` edits
+  them. Rules in [mechanics/settings.md](mechanics/settings.md).
 - **`Main.cs`**: the top of a run: loads the current floor from its `Floors` list, carries your gun
   up the stairs (static fields outlive the scene reload), HUD, restart, the Esc menu (on Esc, or when the window loses focus), camera limits, builds the level grid, and fences the map's edge (on the furniture layer: nobody walks or is thrown off the map, bullets fly on).
 - **`debug/`**: testing switches (`DevSettings.Current`) and the admin panel (`AdminPanel`, F1), in editor runs and demo builds only.

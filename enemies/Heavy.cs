@@ -98,7 +98,7 @@ public partial class Heavy : Enemy
 		Vector2 targetPos = CurrentTarget.GlobalPosition;
 		Vector2 toTarget = targetPos - GlobalPosition;
 		if (toTarget.Length() > SwingRange)
-			RunTo(targetPos, ChaseSpeed, dt);
+			RunTo(targetPos, EffectiveChaseSpeed, dt);
 		else
 			Velocity = Vector2.Zero;
 		Visual.Rotation = toTarget.Angle();

@@ -42,7 +42,7 @@ public partial class Barrier : Node2D
 			_up = true;
 			Play(_bubble, "raise");
 		}
-		else if (secondsLeft > 0f && secondsLeft <= WarningWindow && _bubble.Animation == "hold")
+		else if (secondsLeft > 0f && secondsLeft <= WarningWindow && _bubble.Animation == "hold" && Settings.Flashes)
 			_bubble.Play("warn");
 		else if (secondsLeft <= 0f && _up)
 		{

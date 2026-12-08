@@ -27,10 +27,30 @@ public partial class Menu : Control
 	private const int ControlsTab = 2;
 	private static readonly Row[][] Rows =
 	{
-		new Row[] { new("SCREEN MODE", "screen", "choice", "WINDOWED", "FULLSCREEN WINDOW", "FULLSCREEN"), new("RESOLUTION", "resolution", "choice", Settings.Resolutions), new("VSYNC", "vsync", "toggle") },
+		new Row[]
+		{
+			new("SCREEN MODE", "screen", "choice", "WINDOWED", "FULLSCREEN WINDOW", "FULLSCREEN"),
+			new("RESOLUTION", "resolution", "choice", Settings.Resolutions),
+			new("VSYNC", "vsync", "toggle"),
+			new("FPS CAP", "fps", "choice", "OFF", "30", "60", "120"),
+			new("BRIGHTNESS", "brightness", "bar"),
+		},
 		new Row[] { new("MASTER", "master", "bar"), new("MUSIC", "music", "bar"), new("EFFECTS", "sfx", "bar") },
 		null, // the controls tab lists Keys instead
-		new Row[] { new("SCREEN SHAKE", "shake", "bar"), new("FLASHES", "flash", "toggle") },
+		new Row[]
+		{
+			new("SCREEN SHAKE", "shake", "bar"),
+			new("FLASHES", "flash", "toggle"),
+			new("DIFFICULTY", "difficulty", "choice", "EASY", "NORMAL", "HARD"),
+			new("GAME SPEED", "game_speed", "choice", "70%", "80%", "90%", "100%"),
+			new("COLORBLIND", "colorblind", "choice", "OFF", "PROTANOPIA", "DEUTERANOPIA", "TRITANOPIA"),
+			new("CROSSHAIR", "crosshair", "choice", "GREEN", "WHITE", "YELLOW", "CYAN", "PINK"),
+			new("SLOW MOTION", "slow_toggle", "choice", "HOLD", "TOGGLE"),
+			new("LOOK AHEAD", "look_toggle", "choice", "HOLD", "TOGGLE"),
+			new("SKILL WHEEL", "wheel_toggle", "choice", "HOLD", "TOGGLE"),
+			new("SOUND ALERTS", "sound_alerts", "toggle"),
+			new("RESET ALL SETTINGS", "", "action"),
+		},
 	};
 
 	// The controls tab: actions in groups, each with its main and second key, read from the input map. Picking
@@ -184,8 +204,17 @@ public partial class Menu : Control
 			case View.Settings:
 				if (_tab != ControlsTab)
 				{
-					if (Rows[_tab][_sel].Kind != "bar") // a bar: left and right, or the mouse (SetBarAt)
-						Change(Rows[_tab][_sel], 1);
+					Row row = Rows[_tab][_sel];
+					if (row.Kind == "action")
+					{
+						Ask("RESET ALL SETTINGS?", "EVERY SETTING AND KEY BACK TO NORMAL", () =>
+						{
+							Settings.ResetAll();
+							Back();
+						});
+					}
+					else if (row.Kind != "bar") // a bar: left and right, or the mouse (SetBarAt)
+						Change(row, 1);
 				}
 				else if (KeyRows[_sel].Action == "")
 				{
@@ -360,10 +389,13 @@ public partial class Menu : Control
 		else if (_view != View.Settings || IsBack(_sel))
 			return;
 		else if (_sel == -1)
+		{
 			_tab = (_tab + dir + Tabs.Length) % Tabs.Length;
+			_scroll = 0;
+		}
 		else if (_tab == ControlsTab)
 			_col = dir > 0 ? 1 : 0;
-		else
+		else if (Rows[_tab][_sel].Kind != "action")
 			Change(Rows[_tab][_sel], dir);
 	}
 
@@ -394,7 +426,7 @@ public partial class Menu : Control
 		AcceptEvent(); // before acting: picking New game or Load takes this menu out of the tree
 		if (button.ButtonIndex == MouseButton.Right)
 			Back();
-		else if (button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && _view == View.Settings && _tab == ControlsTab)
+		else if (button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && _view == View.Settings && (_tab == ControlsTab || Rows[_tab].Length > 6))
 			_sel = Math.Clamp(Math.Max(_sel, 0) + (button.ButtonIndex == MouseButton.WheelDown ? 1 : -1), 0, Count() - 1);
 		else if (button.ButtonIndex == MouseButton.Left && HitAt(button.Position) is { } hit)
 		{
@@ -402,6 +434,7 @@ public partial class Menu : Control
 			{
 				_tab = hit.Tab;
 				_sel = -1;
+				_scroll = 0;
 				return;
 			}
 			_sel = hit.Index;
@@ -699,18 +732,31 @@ public partial class Menu : Control
 			return;
 		}
 		Row[] rows = Rows[_tab];
-		for (int i = 0; i < rows.Length; i++)
+		const int maxShown = 6;
+		bool scrolls = rows.Length > maxShown;
+		if (scrolls)
+			KeepInView(rows.Length, maxShown);
+		int start = scrolls ? _scroll : 0;
+		int count = scrolls ? Math.Min(maxShown, rows.Length - start) : rows.Length;
+		float width = scrolls ? 338 : 344;
+		for (int i = 0; i < count; i++)
 		{
+			int rowIndex = start + i;
+			Row row = rows[rowIndex];
 			float y = 100 + i * 15;
-			int value = Settings.Values[rows[i].Key];
-			Line(rows[i].Label, i, 34, y, 344);
-			if (rows[i].Kind == "bar")
-				Bar(y, value, _sel == i);
+			Line(row.Label, rowIndex, 34, y, width);
+			if (row.Kind == "action")
+				continue;
+			int value = Settings.Values[row.Key];
+			if (row.Kind == "bar")
+				Bar(y, value, _sel == rowIndex);
 			else
-				Value(Settings.Shown(rows[i].Key) ?? (rows[i].Kind == "toggle" ? (value == 1 ? "ON" : "OFF") : rows[i].Choices[Math.Min(value, rows[i].Choices.Length - 1)]),
-					y, _sel == i, Settings.Locked(rows[i].Key) != null);
+				Value(Settings.Shown(row.Key) ?? (row.Kind == "toggle" ? (value == 1 ? "ON" : "OFF") : row.Choices[Math.Min(value, row.Choices.Length - 1)]),
+					y, _sel == rowIndex, Settings.Locked(row.Key) != null);
 		}
-		Line("BACK", rows.Length, 34, 100 + rows.Length * 15 + 5, 344);
+		if (scrolls)
+			Scrollbar(374, 90, maxShown * 15 - 2, rows.Length, maxShown, _scroll);
+		Line("BACK", rows.Length, 34, 100 + count * 15 + 5, width);
 	}
 
 	// The MUSIC page: the floor song playing, and back / pause / next, shuffle, loop, volume.

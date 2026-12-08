@@ -184,6 +184,7 @@ public partial class Player : Character
 	private Vector2 _gunRest;      // the gun hand's usual spot
 	private ulong _shieldGoneFrame; // the physics frame a blast killed him in: the rest of that blast is his too
 	private float _refillWait;
+	private bool _lookToggled;
 	private Node2D _legsPicture;
 	private int _ticksSlowed;
 	private float _dashLeft;
@@ -231,6 +232,7 @@ public partial class Player : Character
 		{
 			BarrierLeft = 0f;
 			_barrierGraceLeft = 0f;
+			_lookToggled = false;
 			_barrierVisual.SetActive(0f);
 			EndSlowMotion();
 			LiftOverSlowLook(); // back down: your body lies with the others
@@ -340,7 +342,17 @@ public partial class Player : Character
 		// the camera, so the lean would feed on itself.
 		Vector2 screen = GetViewportRect().Size;
 		Vector2 fromCenter = GetViewport().GetMousePosition() - screen / 2;
-		float lean = Input.IsActionPressed("look") ? ShiftLookAhead : LookAhead;
+		if (Settings.LookToggle)
+		{
+			if (Input.IsActionJustPressed("look"))
+				_lookToggled = !_lookToggled;
+		}
+		else
+		{
+			_lookToggled = false;
+		}
+		bool lookingAhead = Settings.LookToggle ? _lookToggled : Input.IsActionPressed("look");
+		float lean = lookingAhead ? ShiftLookAhead : LookAhead;
 		Vector2 limit = screen / 2 - new Vector2(24, 24); // you stay at least 24 px inside the screen
 		_camera.Position = (fromCenter * lean).Clamp(-limit, limit);
 
@@ -559,17 +571,18 @@ public partial class Player : Character
 		return true;
 	}
 
-	// Alt held: slow motion while the meter lasts. Let go (or run dry) and it ends; it starts again only on a
-	// fresh press, with enough in the meter. Counted in real seconds, whatever the game's speed.
+	// Alt held (or toggled, if Settings.SlowToggle is on): slow motion while the meter lasts.
+	// Ending it or running dry starts the refill delay. Counted in real seconds, whatever the game's speed.
 	private void UpdateSlowMotion(float realDt)
 	{
-		bool held = Input.IsActionPressed("slow_motion");
-		if (SlowMotion.On && (!held || SlowMeter <= 0f))
+		bool justPressed = Input.IsActionJustPressed("slow_motion");
+		bool keepSlow = Settings.SlowToggle ? !justPressed : Input.IsActionPressed("slow_motion");
+		if (SlowMotion.On && (!keepSlow || SlowMeter <= 0f))
 		{
 			SlowMotion.Set(1f);
 			_refillWait = RefillDelay;
 		}
-		else if (!SlowMotion.On && Input.IsActionJustPressed("slow_motion") && SlowReady)
+		else if (!SlowMotion.On && justPressed && SlowReady)
 			SlowMotion.Set(SlowSpeed);
 
 		if (SlowMotion.On)

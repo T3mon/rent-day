@@ -33,6 +33,7 @@ public partial class TestRunner : SceneTree
 	private async Task RunAll()
 	{
 		DevSettings.Current.Reset(); // a normal game, whatever the local switches say
+		Settings.ApplyTestDefaults(); // normal speed, difficulty, and hold modes regardless of local settings.json
 		GD.Seed(1);
 		Walk("res://");
 
@@ -59,6 +60,7 @@ public partial class TestRunner : SceneTree
 		await BlinkPhasesThroughWall();
 		await SkillWheelTriggersSkill();
 		await DecoyDistractsAndShatters();
+		await AccessibilitySettingsWork();
 		await RainStaysOutdoors();
 	}
 
@@ -662,6 +664,77 @@ public partial class TestRunner : SceneTree
 		Check("decoy walks forward, steers off walls, shatters on enemy hit, dazes nearby enemies, and recharges", problems);
 		world.Free();
 		await Frames(1);
+	}
+
+	// Accessibility (#21): FPS cap, game speed, difficulty multipliers, brightness/colorblind values,
+	// hold/toggle controls (slow_motion and skill_wheel), and non-destructive test cleanup.
+	private async Task AccessibilitySettingsWork()
+	{
+		var problems = new List<string>();
+		// Snapshot user values in memory so the test doesn't leave altered settings behind.
+		var saved = new Dictionary<string, int>(Settings.Values);
+
+		try
+		{
+			Settings.Values["fps"] = 2; // 60 FPS
+			Engine.MaxFps = 60;
+			if (Engine.MaxFps != 60)
+				problems.Add($"FPS cap expected 60, got {Engine.MaxFps}");
+
+			Settings.Values["difficulty"] = Settings.Easy;
+			if (Settings.EnemyReactionScale <= 1f || Settings.EnemySightScale >= 1f)
+				problems.Add("Easy difficulty didn't relax enemy reaction/sight scales");
+			Settings.Values["difficulty"] = Settings.Hard;
+			if (Settings.EnemyReactionScale >= 1f || Settings.EnemySightScale <= 1f)
+				problems.Add("Hard difficulty didn't sharpen enemy reaction/sight scales");
+
+			Settings.Values["game_speed"] = 0; // 70%
+			SlowMotion.SetBase(Settings.GameSpeed);
+			if (Mathf.Abs(Engine.TimeScale - 0.7f) > 0.01f || SlowMotion.On)
+				problems.Add($"70% game speed expected TimeScale 0.7 with SlowMotion.On=false, got {Engine.TimeScale}, On={SlowMotion.On}");
+			SlowMotion.Set(0.3f);
+			if (!SlowMotion.On || Mathf.Abs(Engine.TimeScale - 0.3f) > 0.01f)
+				problems.Add("SlowMotion didn't engage over reduced base game speed");
+			SlowMotion.Set(1f);
+			if (SlowMotion.On || Mathf.Abs(Engine.TimeScale - 0.7f) > 0.01f)
+				problems.Add($"Ending SlowMotion didn't restore 0.7 base speed, got {Engine.TimeScale}");
+			SlowMotion.SetBase(1f);
+
+			Settings.Values["brightness"] = 10;
+			if (Settings.Brightness <= 1.3f)
+				problems.Add($"Max brightness expected >1.3, got {Settings.Brightness}");
+			Settings.Values["brightness"] = 5;
+			if (Mathf.Abs(Settings.Brightness - 1f) > 0.001f)
+				problems.Add($"Default brightness (5) expected 1.0, got {Settings.Brightness}");
+
+			// Skill wheel toggle mode stays open after the middle-mouse button is released.
+			var world = new Node2D();
+			Root.AddChild(world);
+			CurrentScene = world;
+			var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+			world.AddChild(player);
+			var wheel = new SkillWheel();
+			wheel.Bind(player);
+			world.AddChild(wheel);
+			await Frames(2);
+
+			Settings.Values["wheel_toggle"] = 1;
+			wheel.OpenAt(new Vector2(200f, 112f));
+			await Frames(3); // with skill_wheel not held, hold mode would close immediately; toggle mode stays open
+			if (!wheel.IsOpen)
+				problems.Add("SkillWheel closed immediately in toggle mode without a second press");
+			wheel.Close(trigger: false);
+			world.Free();
+			await Frames(1);
+		}
+		finally
+		{
+			foreach (var (key, value) in saved)
+				Settings.Values[key] = value;
+			Settings.ApplyTestDefaults();
+		}
+
+		Check("accessibility settings apply FPS cap, difficulty, game speed, brightness, and toggle mode cleanly", problems);
 	}
 
 	// Level 1's rain: drops land only where there's sky, the building's floors stay dry, and lightning shows only

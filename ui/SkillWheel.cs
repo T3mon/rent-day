@@ -51,8 +51,12 @@ public partial class SkillWheel : Control
 			return;
 		}
 
-		if (Input.IsActionJustPressed("skill_wheel") && !_open)
+		bool justPressed = Input.IsActionJustPressed("skill_wheel");
+		if (justPressed && !_open)
+		{
 			OpenAt(GetViewport().GetMousePosition());
+			return; // avoid closing on the same press in toggle mode
+		}
 
 		if (!_open)
 			return;
@@ -61,6 +65,13 @@ public partial class SkillWheel : Control
 		_hovered = HoveredSlot(GetViewport().GetMousePosition());
 		if (Input.IsActionJustPressed("shoot") && _hovered >= 0)
 			Close(trigger: true);
+		else if (Settings.WheelToggle)
+		{
+			if (justPressed)
+				Close(trigger: _hovered >= 0);
+			else if (Input.IsActionJustPressed("grab"))
+				Close(trigger: false);
+		}
 		else if (!Input.IsActionPressed("skill_wheel"))
 			Close(trigger: _hovered >= 0);
 		QueueRedraw();
