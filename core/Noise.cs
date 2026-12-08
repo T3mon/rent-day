@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 
 namespace RentDay;
@@ -10,6 +9,7 @@ namespace RentDay;
 public static class Noise
 {
 	private const int Comers = 3;
+	private static readonly List<Enemy> Heard = new(16); // reused so gunshots don't allocate
 
 	public static void Make(Node from, Vector2 where, float radius)
 	{
@@ -18,18 +18,60 @@ public static class Noise
 		if (!DevSettings.Current.EnemiesHearShots)
 			return;
 
-		var heard = new List<Enemy>();
-		foreach (Node node in from.GetTree().GetNodesInGroup("enemies"))
+		Heard.Clear();
+		float radiusSq = radius * radius;
+		for (int i = 0; i < Enemy.All.Count; i++)
 		{
-			if (node is not Enemy enemy || enemy.GlobalPosition.DistanceTo(where) > radius)
+			Enemy enemy = Enemy.All[i];
+			if (enemy.GlobalPosition.DistanceSquaredTo(where) > radiusSq)
 				continue;
 			enemy.HearBang();
 			if (enemy.CanHear)
-				heard.Add(enemy);
+				Heard.Add(enemy);
 		}
-		IEnumerable<Enemy> coming = heard.Count <= Comers ? heard
-			: heard.OrderBy(enemy => LevelGrid.WalkLength(enemy.GlobalPosition, where)).Take(Comers);
-		foreach (Enemy enemy in coming)
-			enemy.Hear(where);
+
+		// When three or fewer enemies heard it, they all come and we can skip measuring walk distances.
+		if (Heard.Count <= Comers)
+		{
+			for (int i = 0; i < Heard.Count; i++)
+				Heard[i].Hear(where);
+			return;
+		}
+
+		Enemy first = null;
+		Enemy second = null;
+		Enemy third = null;
+		float firstDist = float.PositiveInfinity;
+		float secondDist = float.PositiveInfinity;
+		float thirdDist = float.PositiveInfinity;
+		for (int i = 0; i < Heard.Count; i++)
+		{
+			Enemy enemy = Heard[i];
+			float walkLength = LevelGrid.WalkLength(enemy.GlobalPosition, where);
+			if (walkLength < firstDist)
+			{
+				third = second;
+				thirdDist = secondDist;
+				second = first;
+				secondDist = firstDist;
+				first = enemy;
+				firstDist = walkLength;
+			}
+			else if (walkLength < secondDist)
+			{
+				third = second;
+				thirdDist = secondDist;
+				second = enemy;
+				secondDist = walkLength;
+			}
+			else if (walkLength < thirdDist)
+			{
+				third = enemy;
+				thirdDist = walkLength;
+			}
+		}
+		first?.Hear(where);
+		second?.Hear(where);
+		third?.Hear(where);
 	}
 }

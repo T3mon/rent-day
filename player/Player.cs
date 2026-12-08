@@ -293,10 +293,27 @@ public partial class Player : Character
 	// A bat or knife finishes a downed enemy itself; anything else in your hand is dropped beside you.
 	private void StartExecution()
 	{
-		var enemies = GetTree().GetNodesInGroup("enemies").OfType<Enemy>().Where(enemy => !enemy.IsDead).ToList();
-		_victim = enemies.FirstOrDefault(enemy => !enemy.IsDown && !enemy.KnockProof && !enemy.Blocks((enemy.GlobalPosition - GlobalPosition).Normalized()) && InSneakKillReach(enemy))
-			?? enemies.Where(enemy => enemy.IsDown && enemy.GlobalPosition.DistanceTo(GlobalPosition) <= ExecuteRange)
-				.MinBy(enemy => enemy.GlobalPosition.DistanceTo(GlobalPosition));
+		_victim = null;
+		Enemy downed = null;
+		float bestDistSq = ExecuteRange * ExecuteRange;
+		for (int i = 0; i < Enemy.All.Count; i++)
+		{
+			Enemy enemy = Enemy.All[i];
+			if (enemy.IsDead)
+				continue;
+			if (!enemy.IsDown && !enemy.KnockProof && !enemy.Blocks((enemy.GlobalPosition - GlobalPosition).Normalized()) && InSneakKillReach(enemy))
+			{
+				_victim = enemy;
+				break;
+			}
+			float distSq = enemy.GlobalPosition.DistanceSquaredTo(GlobalPosition);
+			if (enemy.IsDown && distSq <= bestDistSq)
+			{
+				bestDistSq = distSq;
+				downed = enemy;
+			}
+		}
+		_victim ??= downed;
 		if (_victim == null)
 			return;
 
@@ -351,9 +368,18 @@ public partial class Player : Character
 	// Pick the nearest downed enemy in reach up off the floor and hold him in front of you.
 	private void GrabShield()
 	{
-		_shield = GetTree().GetNodesInGroup("enemies").OfType<Enemy>()
-			.Where(enemy => enemy.IsDown && !enemy.IsDead && enemy.GlobalPosition.DistanceTo(GlobalPosition) <= ExecuteRange)
-			.MinBy(enemy => enemy.GlobalPosition.DistanceTo(GlobalPosition));
+		_shield = null;
+		float bestDistSq = ExecuteRange * ExecuteRange;
+		for (int i = 0; i < Enemy.All.Count; i++)
+		{
+			Enemy enemy = Enemy.All[i];
+			float distSq = enemy.GlobalPosition.DistanceSquaredTo(GlobalPosition);
+			if (enemy.IsDown && !enemy.IsDead && distSq <= bestDistSq)
+			{
+				bestDistSq = distSq;
+				_shield = enemy;
+			}
+		}
 		if (_shield == null)
 			return;
 		_shield.Pinned = true;

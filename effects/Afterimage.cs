@@ -7,7 +7,8 @@ namespace RentDay;
 public static class Afterimage
 {
 	private const float Life = 0.3f; // real seconds
-	private static readonly Color Fresh = Style.Cyan with { A = 0.5f }, Gone = new(0.97f, 0.02f, 0.81f, 0f);
+	private static readonly Color Fresh = Style.Cyan with { A = 0.5f };
+	private static readonly Color Gone = new(0.97f, 0.02f, 0.81f, 0f);
 	private static readonly Material Flat = new ShaderMaterial { Shader = GD.Load<Shader>("res://effects/afterimage.gdshader") };
 
 	public static void Leave(Node2D who)
@@ -27,23 +28,51 @@ public static class Afterimage
 	public static Node2D Silhouette(Node2D who)
 	{
 		var ghost = new Node2D { Material = Flat };
-		foreach (Node node in who.FindChildren("*", "", true, false))
+		AddSprites(who, ghost);
+		return ghost;
+	}
+
+	// Walk visible children directly instead of FindChildren("*", ...) so spawning afterimages avoids marshalling a scene-tree search.
+	private static void AddSprites(Node parent, Node2D ghost)
+	{
+		int count = parent.GetChildCount();
+		for (int i = 0; i < count; i++)
 		{
-			if (node is not CanvasItem { Visible: true } part || !part.IsVisibleInTree())
+			if (parent.GetChild(i) is not CanvasItem { Visible: true } part)
 				continue;
-			var copy = node switch
+			Sprite2D copy = part switch
 			{
-				AnimatedSprite2D a => new Sprite2D { Texture = a.SpriteFrames.GetFrameTexture(a.Animation, a.Frame), Centered = a.Centered, Offset = a.Offset, FlipH = a.FlipH, FlipV = a.FlipV },
-				Sprite2D s => new Sprite2D { Texture = s.Texture, Centered = s.Centered, Offset = s.Offset, FlipH = s.FlipH, FlipV = s.FlipV,
-					RegionEnabled = s.RegionEnabled, RegionRect = s.RegionRect, Hframes = s.Hframes, Vframes = s.Vframes, Frame = s.Frame },
+				AnimatedSprite2D animated when animated.SpriteFrames != null => new Sprite2D
+				{
+					Texture = animated.SpriteFrames.GetFrameTexture(animated.Animation, animated.Frame),
+					Centered = animated.Centered,
+					Offset = animated.Offset,
+					FlipH = animated.FlipH,
+					FlipV = animated.FlipV,
+				},
+				Sprite2D sprite when sprite.Texture != null => new Sprite2D
+				{
+					Texture = sprite.Texture,
+					Centered = sprite.Centered,
+					Offset = sprite.Offset,
+					FlipH = sprite.FlipH,
+					FlipV = sprite.FlipV,
+					RegionEnabled = sprite.RegionEnabled,
+					RegionRect = sprite.RegionRect,
+					Hframes = sprite.Hframes,
+					Vframes = sprite.Vframes,
+					Frame = sprite.Frame,
+				},
 				_ => null,
 			};
-			if (copy == null)
-				continue;
-			copy.Transform = ((Node2D)node).GlobalTransform; // the level's root sits at (0, 0)
-			copy.UseParentMaterial = true;
-			ghost.AddChild(copy);
+			if (copy != null)
+			{
+				copy.Transform = ((Node2D)part).GlobalTransform; // the level's root sits at (0, 0)
+				copy.UseParentMaterial = true;
+				ghost.AddChild(copy);
+			}
+			if (part.GetChildCount() > 0)
+				AddSprites(part, ghost);
 		}
-		return ghost;
 	}
 }

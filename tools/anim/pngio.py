@@ -1,10 +1,11 @@
 """Reading and writing 8-bit PNGs with the standard library only."""
+from itertools import chain
 import struct, zlib
 
 
 def png(path, w, h, pixels):
     """pixels: list of rows of (r, g, b, a)."""
-    raw = b''.join(b'\x00' + bytes(c for px in row for c in px) for row in pixels)
+    raw = b''.join(b'\x00' + bytes(chain.from_iterable(row)) for row in pixels)
     def chunk(t, d):
         return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
     ihdr = chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
@@ -15,7 +16,7 @@ def png(path, w, h, pixels):
             return
     except (OSError, zlib.error):
         pass
-    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + ihdr + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
+    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + ihdr + chunk(b'IDAT', zlib.compress(raw, 4)) + chunk(b'IEND', b''))
 
 
 def read_png(path):

@@ -110,7 +110,8 @@ Gameplay rules are in [mechanics/](mechanics/).
   `Effects.Spawn` for dropping an effect into the level, spent casings (`Shell.Eject`, one per shot; also a flicked cigarette and bottle shards), and a drinker's thrown bottle (`Bottle.Throw`).
 - **`effects/GooCanvas.cs`**: all goo on a level's floor, painted once into one canvas that never
   clears (a hidden `SubViewport`, redrawn only on frames where a splat lands), so splats cost nothing once they've landed. Splats are clipped
-  to the floor they can reach without crossing a wall or a glass pane. Anything that bleeds calls the static
+  in `art/goo_stamp.gdshader` by a straight line from the splat's centre through one level-wide 8 px wall and glass texture (using pooled stamp
+  sprites), so goo flows straight through open doorways and stops at walls, glass panes and behind pillars. Anything that bleeds calls the static
   `GooCanvas.Splat` / `Spray` / `Bleed`; `Main` builds one per level, like the level grid.
 - **`audio/`**: sounds: effects as WAV (cheapest to play; Godot packs them small), music as MP3 (a WAV
   song would be ten times the size). A sound that should vary is an `AudioStreamRandomizer` file (`*.tres`)
@@ -118,14 +119,15 @@ Gameplay rules are in [mechanics/](mechanics/).
 - **`core/Noise.cs`**: gunshots alert enemies in earshot (the three with the shortest walk come).
   **`core/LevelGrid.cs`** is the map enemies
   route on: 8 px squares, closed where an enemy's body (plus a margin) would touch a wall, furniture or
-  the edge of the floor. Routes come from Godot's `AStarGrid2D` and are pulled straight wherever an
-  enemy fits all the way. It checks the squares on first use, once the walls are solid to physics queries
-  (a 20 ms frame), and keeps them when the same floor restarts: walls and furniture never move.
+  the edge of the floor. Routes come from Godot's `AStarGrid2D` and are pulled straight along open squares
+  with a grid line check. It builds directly from wall tiles (`ReadWalls`, shared with `GooCanvas`) and static
+  furniture shapes on frame 0 (~2.6 ms), and keeps them when the same floor restarts: walls and furniture never move.
   A route may cut across the corner of a closed square (the line was checked), so "closed" is not
   "stuck": an enemy only counts as wedged when his body actually overlaps something (`Wedged`), and then
   steps straight out (`StepOut`) with nothing stopping him before routing on.
-- **`ui/Style.cs`**: the game's own colours and pixel fonts, shared by the menus, the HUD, the admin panel
-  and the stairs' arrow. A colour or font used in more than one place goes here.
+- **`ui/Style.cs`**: the game's own colours, pixel fonts, and shared VCR on-screen display helpers
+  (`Osd`, `Tri`, `PauseSign`, `Band`, `Lines`, `Timecode`), used by the menus, death screen, rewind, HUD, admin panel
+  and the stairs' arrow. A colour, font, or OSD piece used in more than one place goes here.
 - **`ui/Menu.cs`** (scene `ui/menu.tscn`, where the game starts): the main menu and the Esc menu,
   drawn in code like a VCR's on-screen display (VT323 and Silkscreen fonts in `ui/fonts/`, licences
   beside them). The Settings page works through `core/Settings.cs` (below).
@@ -139,8 +141,8 @@ Gameplay rules are in [mechanics/](mechanics/).
   its crisp pixels.
 - **`ui/DeathScreen.cs`**: what you see when you die (`Main` adds it). On its own layer, over the floor and under
   the HUD and the Esc menu, `ui/death.gdshader` zooms in on your body and turns the floor neon; over that, the Esc
-  menu's tape display has stopped (its tracking band, scanlines and counter: `Menu.Band`, `Menu.Lines`,
-  `Menu.Timecode`), with the restart key and REWIND in the top left. Its beats are milliseconds of real time after
+  menu's tape display has stopped (its tracking band, scanlines and counter: `Style.Band`, `Style.Lines`,
+  `Style.Timecode`), with the restart key and REWIND in the top left. Its beats are milliseconds of real time after
   you die; R restarts the floor on any frame, as always, and the fresh floor plays the try back (`Rewind`).
 - **`ui/Rewind.cs`**: R played back, without holding anything up. `Main` keeps a tape of the floor (`Rewind.Record`:
   where you and every enemy have been, a point every 4 px they move) and hands it to the fresh floor on R
@@ -175,8 +177,8 @@ Gameplay rules are in [mechanics/](mechanics/).
   when furniture comes within 10 px of its middle, so gaps under about 24 px are walls to them.
 - A new prop: a drawing function and a line in `PROPS` in `tools/props/build.py`, then its scene in
   `props/` (copy one of the same kind).
-- A new testing switch: a field in `DevSettings`, an `if` where it matters, a line in
-  `ActiveSummary()`, and a switch in `AdminPanel`.
+- A new testing switch: a field in `DevSettings`, an `if` where it matters, and a line in
+  `DevSettings.Switches` (both `ActiveSummary()` and `AdminPanel` read it).
 - A new shader: its path in `Menu.Shaders` (`ui/MenuLoading.cs`) too, so the loading screen builds it up front (else it
   may stutter the first time it shows).
 - A new action (key): in Project Settings → Input Map, and a line in `Keys` in `ui/Menu.cs`, so it shows

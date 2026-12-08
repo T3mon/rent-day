@@ -108,8 +108,8 @@ public partial class Main : Node2D
 		}
 		if (_carried != null)
 			_player.Equip(_carried, _carriedAmmo);
-		foreach (Node node in GetTree().GetNodesInGroup("enemies"))
-			((Enemy)node).Died += OnEnemyDied;
+		for (int i = 0; i < Enemy.All.Count; i++)
+			Enemy.All[i].Died += OnEnemyDied;
 
 		// The level's floor covers the whole map, so its size is the camera's limit,
 		// and (minus walls and furniture) the area enemies can walk.
@@ -356,19 +356,20 @@ public partial class Main : Node2D
 
 	// The share still to recharge (1 down to 0) as a pie over the icon, from 12 o'clock round to where the sweep
 	// has got to, its edge running along the square's border.
+	private const int WedgeSteps = 64;
+	private static readonly Vector2[] WedgePoints = new Vector2[WedgeSteps + 2];
+
 	private static Vector2[] Wedge(float left)
 	{
-		const int Steps = 64;
 		Vector2 centre = new(Tile / 2f, Tile / 2f);
 		float half = Tile / 2f - 1f;
-		var points = new Vector2[Steps + 2];
-		points[0] = centre;
-		for (int i = 0; i <= Steps; i++)
+		WedgePoints[0] = centre;
+		for (int i = 0; i <= WedgeSteps; i++)
 		{
-			Vector2 way = Vector2.FromAngle(-Mathf.Pi / 2f + Mathf.Tau * (1f - left * (1f - (float)i / Steps)));
-			points[i + 1] = centre + way * (half / Mathf.Max(Mathf.Abs(way.X), Mathf.Abs(way.Y)));
+			Vector2 way = Vector2.FromAngle(-Mathf.Pi / 2f + Mathf.Tau * (1f - left * (1f - (float)i / WedgeSteps)));
+			WedgePoints[i + 1] = centre + way * (half / Mathf.Max(Mathf.Abs(way.X), Mathf.Abs(way.Y)));
 		}
-		return points;
+		return WedgePoints;
 	}
 
 	// Under the square: a white keycap with its shadow. Space shows as the space bar's bracket, since no word fits.
@@ -436,8 +437,11 @@ public partial class Main : Node2D
 
 	private void OnEnemyDied()
 	{
-		if (_player.IsDead || !GetTree().GetNodesInGroup("enemies").All(node => ((Enemy)node).IsDead))
+		if (_player.IsDead)
 			return;
+		for (int i = 0; i < Enemy.All.Count; i++)
+			if (!Enemy.All[i].IsDead)
+				return;
 		Cleared = true;
 		Music.Clear();
 		if (_floor == Floors.Length - 1 && !_testing)

@@ -18,44 +18,54 @@ public partial class AdminPanel : Control
 	public int FloorCount = 1;
 	public Action Changed; // a switch was flipped: the list of active ones needs redoing
 
-	private const int FontSize = 22, SmallSize = 16, Gap = 6, ColumnWidth = 300;
+	private const int FontSize = 22;
+	private const int SmallSize = 16;
+	private const int Gap = 6;
+	private const int ColumnWidth = 300;
 
 	// Every weapon in weapons/ but bare fists: guns first.
 	private static readonly WeaponData[] Weapons = ResourceLoader.ListDirectory("res://weapons")
 		.Where(file => file.EndsWith(".tres") && file != "fists.tres" && file != "heavy_fists.tres")
 		.Select(file => GD.Load<Resource>("res://weapons/" + file) as WeaponData)
 		.Where(weapon => weapon != null)
-		.OrderBy(weapon => weapon.Melee).ThenBy(weapon => weapon.Name).ToArray();
+		.OrderBy(weapon => weapon.Melee)
+		.ThenBy(weapon => weapon.Name)
+		.ToArray();
 
 	// The switches: off, a light outline with its knob to the left; on, pink with a white knob to the right.
 	// (The default off switch is dark grey, lost on the dark panel.)
-	private static readonly Texture2D Off = SwitchPicture(false), On = SwitchPicture(true);
-
-	private static readonly DevSettings Normal = new(); // what a normal game has, for the "changed" dots
+	private static readonly Texture2D Off = SwitchPicture(false);
+	private static readonly Texture2D On = SwitchPicture(true);
+	private static Theme _baseTheme;
 	private Label _changedCount;
 
 	private static ImageTexture SwitchPicture(bool on)
 	{
-		const int W = 36, H = 20, R = H / 2;
-		var image = Image.CreateEmpty(W, H, false, Image.Format.Rgba8);
-		for (int y = 0; y < H; y++)
-			for (int x = 0; x < W; x++)
+		const int Width = 36;
+		const int Height = 20;
+		const int Radius = Height / 2;
+		var image = Image.CreateEmpty(Width, Height, false, Image.Format.Rgba8);
+		for (int y = 0; y < Height; y++)
+		{
+			for (int x = 0; x < Width; x++)
 			{
 				var at = new Vector2(x + 0.5f, y + 0.5f);
-				float pill = at.DistanceTo(new Vector2(Mathf.Clamp(at.X, R, W - R), R));
-				float knob = at.DistanceTo(new Vector2(on ? W - R : R, R));
-				if (knob <= R - 4)
+				float pill = at.DistanceTo(new Vector2(Mathf.Clamp(at.X, Radius, Width - Radius), Radius));
+				float knob = at.DistanceTo(new Vector2(on ? Width - Radius : Radius, Radius));
+				if (knob <= Radius - 4)
 					image.SetPixel(x, y, on ? Colors.White : Style.Soft);
-				else if (pill <= R && (on || pill > R - 2))
+				else if (pill <= Radius && (on || pill > Radius - 2))
 					image.SetPixel(x, y, on ? Style.Pink : Style.Soft);
 			}
+		}
 		return ImageTexture.CreateFromImage(image);
 	}
 
 	public override void _Ready()
 	{
 		ProcessMode = ProcessModeEnum.Always; // it runs while the game is paused
-		DevSettings s = DevSettings.Current;
+		DevSettings settings = DevSettings.Current;
+		DevSettings normal = DevSettings.Normal;
 
 		// The paused game, dimmed: the panel is the only thing to look at.
 		AddChild(new ColorRect { Color = new Color(0f, 0f, 0f, 0.55f), MouseFilter = MouseFilterEnum.Stop, Size = GetViewport().GetVisibleRect().Size });
@@ -75,56 +85,64 @@ public partial class AdminPanel : Control
 		var columns = new HBoxContainer();
 		columns.AddThemeConstantOverride("separation", 24);
 		page.AddChild(columns);
-		VBoxContainer left = Column(columns), right = Column(columns);
+		VBoxContainer left = Column(columns);
+		VBoxContainer right = Column(columns);
 
-		Section(left, "ENEMIES");
-		Switch(left, "See you", "Off: enemies are blind to you. They still patrol and hear shots.",
-			() => s.EnemiesSeeYou, on => s.EnemiesSeeYou = on, Normal.EnemiesSeeYou);
-		Switch(left, "Hear your shots", "Off: your gunshots alert nobody.",
-			() => s.EnemiesHearShots, on => s.EnemiesHearShots = on, Normal.EnemiesHearShots);
-		Switch(left, "Attack", "Off: enemies still spot you and aim, but never shoot or swing.",
-			() => s.EnemiesShoot, on => s.EnemiesShoot = on, Normal.EnemiesShoot);
-
-		Section(left, "YOU");
-		Switch(left, "God mode", "You can't die.", () => s.GodMode, on => s.GodMode = on, Normal.GodMode);
-		Switch(left, "Infinite ammo", "Your guns never run dry.", () => s.InfiniteAmmo, on => s.InfiniteAmmo = on, Normal.InfiniteAmmo);
-		Switch(left, "Infinite slow motion", "The slow-motion meter never runs dry.",
-			() => s.InfiniteSlowMotion, on => s.InfiniteSlowMotion = on, Normal.InfiniteSlowMotion);
-		Switch(left, "No cooldowns", "Abilities are ready again as soon as they end. So far: the dash.",
-			() => s.NoCooldowns, on => s.NoCooldowns = on, Normal.NoCooldowns);
-
-		Section(left, "SHOW");
-		Switch(left, "Enemy info", "What each enemy sees and where he's headed, and how far your shots carry.",
-			() => s.ShowEnemyInfo, on => s.ShowEnemyInfo = on, Normal.ShowEnemyInfo);
-		Switch(left, "Red goo", "Plain red blood instead of the mixed-colour goo.", () => s.RedGoo, on => s.RedGoo = on, Normal.RedGoo);
+		// Build every boolean switch row from DevSettings.Switches so new switches appear here automatically.
+		string currentGroup = null;
+		foreach (DevSettings.SwitchDef entry in DevSettings.Switches)
+		{
+			if (entry.Group != currentGroup)
+			{
+				currentGroup = entry.Group;
+				Section(left, currentGroup);
+			}
+			bool normalValue = entry.Get(normal);
+			var row = new HBoxContainer();
+			ColorRect dot = Dot(row, entry.Get(settings) != normalValue);
+			var toggle = new CheckButton { Text = entry.Label, ButtonPressed = entry.Get(settings), TooltipText = entry.Tip, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+			toggle.AddThemeIconOverride("checked", On);
+			toggle.AddThemeIconOverride("unchecked", Off);
+			toggle.Toggled += value =>
+			{
+				entry.Set(settings, value);
+				dot.Modulate = Shown(value != normalValue);
+				Flipped();
+			};
+			row.AddChild(toggle);
+			left.AddChild(row);
+		}
 
 		Section(right, "WEAPONS");
 		Hint(right, "Put in your hand now");
-		var give = Flow(right);
+		HFlowContainer give = Flow(right);
 		foreach (WeaponData weapon in Weapons)
-			Button(give, weapon.Name, "Equip it with a full load.", () => (GetTree().GetFirstNodeInGroup("player") as Player)?.Equip(weapon, weapon.Ammo));
+		{
+			WeaponData chosen = weapon;
+			AddButton(give, chosen.Name, "Equip it with a full load.", () => (GetTree().GetFirstNodeInGroup("player") as Player)?.Equip(chosen, chosen.Ammo));
+		}
 		Choice(right, "Start floors with", "Every floor starts with this in your hand.",
-			["Nothing", .. Weapons.Select(w => w.Name)], Array.IndexOf(Weapons, s.StartWeapon) + 1,
-			i => s.StartWeapon = i == 0 ? null : Weapons[i - 1], () => s.StartWeapon != Normal.StartWeapon);
+			["Nothing", .. Weapons.Select(weapon => weapon.Name)], Array.IndexOf(Weapons, settings.StartWeapon) + 1,
+			index => settings.StartWeapon = index == 0 ? null : Weapons[index - 1], () => settings.StartWeapon != normal.StartWeapon);
 
 		Section(right, "FLOORS");
 		Hint(right, "Go to (closes the panel)");
-		var go = Flow(right);
+		HFlowContainer go = Flow(right);
 		for (int floor = 1; floor <= FloorCount; floor++)
 		{
-			int to = floor;
-			Button(go, to.ToString(), $"Start floor {to}.", () => Close(() => Main.GoTo(GetTree(), to)));
+			int targetFloor = floor;
+			AddButton(go, targetFloor.ToString(), $"Start floor {targetFloor}.", () => Close(() => Main.GoTo(GetTree(), targetFloor)));
 		}
 		if (ResourceLoader.Exists(Main.TestLevelPath)) // left out of exports
-			Button(go, "Test level", "The gym: every weapon, a room per enemy type.", () => Close(() => Main.GoToTestLevel(GetTree())));
+			AddButton(go, "Test level", "The gym: every weapon, a room per enemy type.", () => Close(() => Main.GoToTestLevel(GetTree())));
 		Choice(right, "New game starts on", "Floor a new game begins on.",
-			Enumerable.Range(1, FloorCount).Select(f => "Floor " + f).ToArray(), Math.Clamp(s.StartFloor, 1, FloorCount) - 1,
-			i => s.StartFloor = i + 1, () => s.StartFloor != Normal.StartFloor);
+			Enumerable.Range(1, FloorCount).Select(floor => "Floor " + floor).ToArray(), Math.Clamp(settings.StartFloor, 1, FloorCount) - 1,
+			index => settings.StartFloor = index + 1, () => settings.StartFloor != normal.StartFloor);
 
 		Section(right, "THIS FLOOR");
-		var tools = Flow(right);
-		Button(tools, "Restart floor", "Start this floor over. Closes the panel.", () => Close(() => GetTree().ReloadCurrentScene()));
-		Button(tools, "Kill all enemies", "Every enemy on this floor dies. Closes the panel.", () => Close(() =>
+		HFlowContainer tools = Flow(right);
+		AddButton(tools, "Restart floor", "Start this floor over. Closes the panel.", () => Close(() => GetTree().ReloadCurrentScene()));
+		AddButton(tools, "Kill all enemies", "Every enemy on this floor dies. Closes the panel.", () => Close(() =>
 		{
 			foreach (Enemy enemy in GetTree().GetNodesInGroup("enemies").OfType<Enemy>().Where(enemy => !enemy.IsDead))
 				enemy.Die(Vector2.Right);
@@ -136,7 +154,7 @@ public partial class AdminPanel : Control
 		var reset = new Button { Text = "Reset all to normal", TooltipText = "Every switch back to how a normal game plays.", ThemeTypeVariation = "Danger" };
 		reset.Pressed += () =>
 		{
-			DevSettings.Current.Reset();
+			settings.Reset();
 			Flipped();
 			GetParent().AddChild(new AdminPanel { FloorCount = FloorCount, Changed = Changed }); // drawn anew, showing the normal values
 			QueueFree();
@@ -145,7 +163,7 @@ public partial class AdminPanel : Control
 		bottom.AddChild(new Label { Text = OS.IsDebugBuild() ? "Switches are kept for the next run." : "Switches last until you quit.", ThemeTypeVariation = "Hint", SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
 		page.AddChild(bottom);
 
-		var box = new PanelContainer { Theme = PanelTheme() };
+		var box = new PanelContainer { Theme = (_baseTheme ??= PanelTheme()).Duplicate() as Theme };
 		var margin = new MarginContainer();
 		foreach (string side in new[] { "left", "top", "right", "bottom" })
 			margin.AddThemeConstantOverride("margin_" + side, 18);
@@ -209,25 +227,26 @@ public partial class AdminPanel : Control
 	// The panel's look: the game's pixel font and colours, flat dark boxes, a pink frame and focus ring.
 	private static Theme PanelTheme()
 	{
-		var theme = new Theme { DefaultFont = Style.OsdFont, DefaultFontSize = FontSize };
-		StyleBoxFlat Box(Color fill, Color border, int width = 1, int pad = 6)
+		static StyleBoxFlat Box(Color fill, Color border, int width = 1, int pad = 6)
 		{
-			var box = new StyleBoxFlat { BgColor = fill, BorderColor = border };
-			box.SetBorderWidthAll(width);
-			box.SetContentMarginAll(pad);
-			box.ContentMarginLeft = box.ContentMarginRight = pad + 4;
-			return box;
+			var style = new StyleBoxFlat { BgColor = fill, BorderColor = border };
+			style.SetBorderWidthAll(width);
+			style.SetContentMarginAll(pad);
+			style.ContentMarginLeft = style.ContentMarginRight = pad + 4;
+			return style;
 		}
-		var panel = Box(new Color(0.05f, 0.01f, 0.13f, 0.97f), Style.Pink, 2, 0);
-		theme.SetStylebox("panel", "PanelContainer", panel);
 
-		var normal = Box(new Color(1f, 1f, 1f, 0.06f), Style.Faint);
-		var hover = Box(new Color(1f, 1f, 1f, 0.14f), Style.Soft);
-		var pressed = Box(new Color(Style.Pink, 0.35f), Style.Pink);
-		var focus = Box(Colors.Transparent, Style.Cyan, 2);
+		var theme = new Theme { DefaultFont = Style.OsdFont, DefaultFontSize = FontSize };
+		theme.SetStylebox("panel", "PanelContainer", Box(new Color(0.05f, 0.01f, 0.13f, 0.97f), Style.Pink, 2, 0));
+
+		StyleBoxFlat normal = Box(new Color(1f, 1f, 1f, 0.06f), Style.Faint);
+		StyleBoxFlat hover = Box(new Color(1f, 1f, 1f, 0.14f), Style.Soft);
+		StyleBoxFlat pressed = Box(new Color(Style.Pink, 0.35f), Style.Pink);
+		StyleBoxFlat focus = Box(Colors.Transparent, Style.Cyan, 2);
 		focus.DrawCenter = false;
-		var flat = Box(Colors.Transparent, Colors.Transparent, 0, 2);
-		var flatHover = Box(new Color(1f, 1f, 1f, 0.06f), Colors.Transparent, 0, 2);
+		StyleBoxFlat flat = Box(Colors.Transparent, Colors.Transparent, 0, 2);
+		StyleBoxFlat flatHover = Box(new Color(1f, 1f, 1f, 0.06f), Colors.Transparent, 0, 2);
+
 		foreach (string type in new[] { "Button", "OptionButton" })
 		{
 			theme.SetStylebox("normal", type, normal);
@@ -265,8 +284,7 @@ public partial class AdminPanel : Control
 		theme.SetColor("font_color", "Hint", Style.Dim);
 		theme.SetFontSize("font_size", "Hint", 20);
 
-		var line = new StyleBoxLine { Color = Style.Faint, Thickness = 1 };
-		theme.SetStylebox("separator", "HSeparator", line);
+		theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = Style.Faint, Thickness = 1 });
 		theme.SetColor("font_color", "TooltipLabel", Style.Soft); // its box and size: scaled in _Ready
 		theme.SetStylebox("panel", "PopupMenu", Box(Style.Ink, Style.Pink));
 		return theme;
@@ -288,56 +306,36 @@ public partial class AdminPanel : Control
 		column.AddChild(new Label { Text = text, ThemeTypeVariation = "Section" });
 	}
 
-	// A row: a dot when it differs from a normal game, the name, then the switch at the right edge.
-	private void Switch(Container column, string text, string tip, Func<bool> get, Action<bool> set, bool normal)
-	{
-		var row = new HBoxContainer();
-		var dot = Dot(row);
-		var box = new CheckButton { Text = text, ButtonPressed = get(), TooltipText = tip, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		box.AddThemeIconOverride("checked", On);
-		box.AddThemeIconOverride("unchecked", Off);
-		box.Toggled += value =>
-		{
-			set(value);
-			dot.Modulate = Shown(value != normal);
-			Flipped();
-		};
-		dot.Modulate = Shown(get() != normal);
-		row.AddChild(box);
-		column.AddChild(row);
-	}
-
-	private void Choice(Container column, string text, string tip, string[] items, int picked, Action<int> set, Func<bool> changed)
-	{
-		var row = new HBoxContainer();
-		var dot = Dot(row);
-		row.AddChild(new Label { Text = text, TooltipText = tip, MouseFilter = MouseFilterEnum.Stop, SizeFlagsHorizontal = SizeFlags.ExpandFill });
-		var choice = new OptionButton { TooltipText = tip, CustomMinimumSize = new Vector2(120, 0) };
-		foreach (string item in items)
-			choice.AddItem(item);
-		choice.Selected = picked;
-		choice.ItemSelected += i =>
-		{
-			set((int)i);
-			dot.Modulate = Shown(changed());
-			Flipped();
-		};
-		dot.Modulate = Shown(changed());
-		row.AddChild(choice);
-		column.AddChild(row);
-	}
-
 	// A small cyan square: "changed from a normal game".
-	private static ColorRect Dot(Container row)
+	private static ColorRect Dot(Container row, bool shown)
 	{
 		var holder = new CenterContainer { CustomMinimumSize = new Vector2(14, 0), TooltipText = "Changed from a normal game" };
-		var dot = new ColorRect { Color = Style.Cyan, CustomMinimumSize = new Vector2(6, 6), MouseFilter = MouseFilterEnum.Ignore };
+		var dot = new ColorRect { Color = Style.Cyan, CustomMinimumSize = new Vector2(6, 6), MouseFilter = MouseFilterEnum.Ignore, Modulate = Shown(shown) };
 		holder.AddChild(dot);
 		row.AddChild(holder);
 		return dot;
 	}
 
 	private static Color Shown(bool shown) => shown ? Colors.White : Colors.Transparent;
+
+	private void Choice(Container column, string text, string tip, string[] items, int picked, Action<int> set, Func<bool> changed)
+	{
+		var row = new HBoxContainer();
+		ColorRect dot = Dot(row, changed());
+		row.AddChild(new Label { Text = text, TooltipText = tip, MouseFilter = MouseFilterEnum.Stop, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+		var choice = new OptionButton { TooltipText = tip, CustomMinimumSize = new Vector2(120, 0) };
+		foreach (string item in items)
+			choice.AddItem(item);
+		choice.Selected = picked;
+		choice.ItemSelected += index =>
+		{
+			set((int)index);
+			dot.Modulate = Shown(changed());
+			Flipped();
+		};
+		row.AddChild(choice);
+		column.AddChild(row);
+	}
 
 	// Buttons that wrap onto the next line instead of widening the panel.
 	private static HFlowContainer Flow(Container column)
@@ -361,7 +359,7 @@ public partial class AdminPanel : Control
 		return margin;
 	}
 
-	private static void Button(Container row, string text, string tip, Action pressed)
+	private static void AddButton(Container row, string text, string tip, Action pressed)
 	{
 		var button = new Button { Text = text, TooltipText = tip, CustomMinimumSize = new Vector2(44, 32) };
 		button.Pressed += pressed;

@@ -16,11 +16,8 @@ OUT = pp.PROJECT + 'art/anim/'
 
 
 def save_strip(path, frames, size):
-    rows = [[None] * (size * len(frames)) for _ in range(size)]
-    for i, f in enumerate(frames):
-        for y in range(size):
-            for x in range(size):
-                rows[y][i * size + x] = f[y][x]
+    from itertools import chain
+    rows = [list(chain.from_iterable(f[y] for f in frames)) for y in range(size)]
     pp.png(path, size * len(frames), size, rows)
 
 
@@ -95,7 +92,14 @@ LOOPS = {'idle', 'walk', 'gun_idle', 'gun_walk', 'bat_idle', 'bat_walk', 'knife_
          'shield', 'gun_shield', 'bat_shield', 'knife_shield', 'held',
          'smoke', 'phone', 'hide', 'sit', 'lean', 'talk', 'lie_slump', 'look', 'gun_look', 'bat_look', 'knife_look'}
 
+def _build_stats(name):
+    anims = build(name)
+    return name, len(anims), sum(len(a[0]) for a in anims.values())
+
+
 if __name__ == '__main__':
-    for name in sys.argv[1:] or ('player', 'enemy_a', 'enemy_b', 'enemy_c', 'enemy_d', 'riot', 'dodger'):
-        anims = build(name)
-        print(name, len(anims), 'animations', sum(len(a[0]) for a in anims.values()), 'frames')
+    from concurrent.futures import ProcessPoolExecutor
+    names = sys.argv[1:] or ('player', 'enemy_a', 'enemy_b', 'enemy_c', 'enemy_d', 'riot', 'dodger')
+    with ProcessPoolExecutor() as pool:
+        for name, count, frames in pool.map(_build_stats, names):
+            print(name, count, 'animations', frames, 'frames')

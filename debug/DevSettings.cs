@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
 using Godot;
 
 namespace RentDay;
@@ -27,6 +30,23 @@ public partial class DevSettings : Resource
 	[Export] public bool ShowEnemyInfo;            // draw what each enemy sees and where he's headed, and how far your shots carry
 	[Export] public bool RedGoo;                  // plain red blood instead of the mixed-colour goo
 
+	internal record SwitchDef(string Group, string Label, string Tag, string Tip, Func<DevSettings, bool> Get, Action<DevSettings, bool> Set);
+
+	// One table drives both ActiveSummary() and AdminPanel so adding a boolean switch only needs one line here.
+	internal static readonly SwitchDef[] Switches =
+	{
+		new("ENEMIES", "See you", "BLIND ENEMIES", "Off: enemies are blind to you. They still patrol and hear shots.", settings => settings.EnemiesSeeYou, (settings, value) => settings.EnemiesSeeYou = value),
+		new("ENEMIES", "Hear your shots", "DEAF ENEMIES", "Off: your gunshots alert nobody.", settings => settings.EnemiesHearShots, (settings, value) => settings.EnemiesHearShots = value),
+		new("ENEMIES", "Attack", "NO ENEMY FIRE", "Off: enemies still spot you and aim, but never shoot or swing.", settings => settings.EnemiesShoot, (settings, value) => settings.EnemiesShoot = value),
+		new("YOU", "God mode", "GOD MODE", "You can't die.", settings => settings.GodMode, (settings, value) => settings.GodMode = value),
+		new("YOU", "Infinite ammo", "INF AMMO", "Your guns never run dry.", settings => settings.InfiniteAmmo, (settings, value) => settings.InfiniteAmmo = value),
+		new("YOU", "Infinite slow motion", "INF SLOWMO", "The slow-motion meter never runs dry.", settings => settings.InfiniteSlowMotion, (settings, value) => settings.InfiniteSlowMotion = value),
+		new("YOU", "No cooldowns", "NO COOLDOWNS", "Abilities are ready again as soon as they end. So far: the dash.", settings => settings.NoCooldowns, (settings, value) => settings.NoCooldowns = value),
+		new("SHOW", "Enemy info", "ENEMY INFO", "What each enemy sees and where he's headed, and how far your shots carry.", settings => settings.ShowEnemyInfo, (settings, value) => settings.ShowEnemyInfo = value),
+		new("SHOW", "Red goo", "RED GOO", "Plain red blood instead of the mixed-colour goo.", settings => settings.RedGoo, (settings, value) => settings.RedGoo = value),
+	};
+
+	internal static readonly DevSettings Normal = new(); // what a normal game has, for Reset and "changed" dots
 	private const string FilePath = "res://debug/dev_settings.tres";
 	private static DevSettings _current;
 
@@ -37,28 +57,27 @@ public partial class DevSettings : Resource
 	// Short list of what differs from a normal game, for the corner of the screen.
 	public string ActiveSummary()
 	{
-		var on = new System.Collections.Generic.List<string>();
-		if (!EnemiesSeeYou) on.Add("BLIND ENEMIES");
-		if (!EnemiesHearShots) on.Add("DEAF ENEMIES");
-		if (!EnemiesShoot) on.Add("NO ENEMY FIRE");
-		if (StartWeapon != null) on.Add("START " + StartWeapon.Name.ToUpper());
-		if (InfiniteAmmo) on.Add("INF AMMO");
-		if (GodMode) on.Add("GOD MODE");
-		if (InfiniteSlowMotion) on.Add("INF SLOWMO");
-		if (NoCooldowns) on.Add("NO COOLDOWNS");
-		if (StartFloor > 1) on.Add("FLOOR " + StartFloor);
-		if (ShowEnemyInfo) on.Add("ENEMY INFO");
-		if (RedGoo) on.Add("RED GOO");
-		return on.Count > 0 ? "DEV: " + string.Join("  ", on) : "";
+		var active = new List<string>();
+		foreach (SwitchDef entry in Switches)
+		{
+			if (entry.Get(this) != entry.Get(Normal))
+				active.Add(entry.Tag);
+		}
+		if (StartWeapon != null)
+			active.Add("START " + StartWeapon.Name.ToUpper());
+		if (StartFloor > 1)
+			active.Add("FLOOR " + StartFloor);
+		return active.Count > 0 ? "DEV: " + string.Join("  ", active) : "";
 	}
 
 	// Every switch back to normal (the admin panel's Reset): each exported field as a new one has it.
 	public void Reset()
 	{
-		var normal = new DevSettings();
-		foreach (System.Reflection.FieldInfo field in typeof(DevSettings).GetFields())
+		foreach (FieldInfo field in typeof(DevSettings).GetFields())
+		{
 			if (field.IsDefined(typeof(ExportAttribute), false))
-				field.SetValue(this, field.GetValue(normal));
+				field.SetValue(this, field.GetValue(Normal));
+		}
 	}
 
 	// Keeps the admin panel's changes for the next run too (the file stays local: git ignores it).

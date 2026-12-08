@@ -13,6 +13,8 @@ public partial class WeaponPickup : CharacterBody2D
 	[Export] public int Ammo = -1;              // -1 = a fresh gun, full of ammo
 	[Export] public float Friction = 700f;      // how quickly a sliding gun stops
 
+	internal static readonly System.Collections.Generic.List<WeaponPickup> All = new();
+
 	// Moving at least this fast (pixels per second), a thrown gun still hurts.
 	private const float DangerousSpeed = 150f;
 	private const float Warning = 0.12f; // seconds ahead a dodger sees it coming
@@ -26,18 +28,23 @@ public partial class WeaponPickup : CharacterBody2D
 	// Lying still (or nearly), so it can be picked up.
 	public bool IsLying => Velocity.Length() < 60f && !IsQueuedForDeletion();
 
+	public override void _EnterTree() => All.Add(this);
+	public override void _ExitTree() => All.Remove(this);
+
 	// The closest gun lying within `range` of `spot` (and that `wanted` agrees to), or null.
 	public static WeaponPickup Nearest(SceneTree tree, Vector2 spot, float range, Func<WeaponPickup, bool> wanted = null)
 	{
 		WeaponPickup nearest = null;
-		foreach (Node node in tree.GetNodesInGroup("pickups"))
+		float bestSq = range * range;
+		for (int i = 0; i < All.Count; i++)
 		{
-			if (node is not WeaponPickup gun || !gun.IsLying)
+			WeaponPickup gun = All[i];
+			if (!gun.IsLying)
 				continue;
-			float distance = spot.DistanceTo(gun.GlobalPosition);
-			if (distance <= range && (wanted == null || wanted(gun)))
+			float distSq = spot.DistanceSquaredTo(gun.GlobalPosition);
+			if (distSq <= bestSq && (wanted == null || wanted(gun)))
 			{
-				range = distance;
+				bestSq = distSq;
 				nearest = gun;
 			}
 		}

@@ -101,6 +101,7 @@ public partial class Settings : Node
 		else
 			keys.Add(key);
 		ChangeKeys(action, keys);
+		Menu.ClearKeyCache();
 		Save();
 	}
 
@@ -108,6 +109,7 @@ public partial class Settings : Node
 	{
 		InputMap.LoadFromProjectSettings();
 		Keys.Clear();
+		Menu.ClearKeyCache();
 		Save();
 	}
 
@@ -238,6 +240,7 @@ public partial class Settings : Node
 			SetKeys(action, events);
 			Keys[action] = keys;
 		}
+		Menu.ClearKeyCache();
 	}
 
 	private static void Save()

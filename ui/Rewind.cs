@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using static RentDay.Style;
 
 namespace RentDay;
 
@@ -19,7 +20,6 @@ public partial class Rewind : Node2D
 	private const float Streak = 60f; // ms: behind each ghost, the way it came in that long
 	private const float Step = 4f;    // px: a new point on the tape every this far someone moves
 	private const float Least = 12f;  // px: who moved less gets no ghost
-	private const int H = 225;
 
 	// The tape of this floor: everyone, and where they've been since it started.
 	private static readonly List<(Node2D Who, List<Vector2> Way)> Tape = new();
@@ -109,7 +109,7 @@ public partial class Rewind : Node2D
 			QueueFree();
 			return;
 		}
-		float p = DeathScreen.Ease(t / Home), alpha = Fade(t, 0.5f);
+		float p = Ease(t / Home), alpha = Fade(t, 0.5f);
 		foreach (Ghost g in _ghosts)
 		{
 			Vector2 at = Along(g, p) - g.Stood;
@@ -123,31 +123,51 @@ public partial class Rewind : Node2D
 	}
 
 	// Behind each ghost, the way it came in the last moment: a pink and a cyan streak, fading out behind it.
+	private Vector2[] _ptsBuf = new Vector2[32];
+	private Color[] _colBuf = new Color[32];
+
 	public override void _Draw()
 	{
 		float t = (float)_ms;
-		float head = DeathScreen.Ease(t / Home), tail = DeathScreen.Ease((t - Streak) / Home), alpha = Fade(t, 0.6f);
+		float head = Ease(t / Home), tail = Ease((t - Streak) / Home), alpha = Fade(t, 0.6f);
 		if (alpha <= 0f)
 			return;
-		foreach (Ghost g in _ghosts)
+		for (int gi = 0; gi < _ghosts.Count; gi++)
 		{
-			float from = tail * g.At[^1], to = head * g.At[^1];
-			if (to - from < 1f)
+			Ghost g = _ghosts[gi];
+			float from = tail * g.At[^1], to = head * g.At[^1], span = to - from;
+			if (span < 1f)
 				continue;
 			Vector2 drift = Drift(g) * head;
-			var line = new List<Vector2> { PointAt(g, from) + drift };
-			var along = new List<float> { from };
+			int n = 1;
 			for (int i = 0; i < g.Way.Length; i++)
 				if (g.At[i] > from && g.At[i] < to)
-				{
-					line.Add(g.Way[i] + drift);
-					along.Add(g.At[i]);
-				}
-			line.Add(PointAt(g, to) + drift);
-			along.Add(to);
-			foreach (var (color, side) in new[] { (Style.Pink, Vector2.Left), (Style.Cyan, Vector2.Right) })
-				DrawPolylineColors(line.Select(v => v + side).ToArray(), along.Select(a => color with { A = alpha * (a - from) / (to - from) }).ToArray(), 2f);
+					n++;
+			n++;
+			if (_ptsBuf.Length != n) // exact array length required by DrawPolylineColors
+			{
+				_ptsBuf = new Vector2[n];
+				_colBuf = new Color[n];
+			}
+			DrawStreak(g, from, to, span, drift, Pink, Vector2.Left, alpha);
+			DrawStreak(g, from, to, span, drift, Cyan, Vector2.Right, alpha);
 		}
+	}
+
+	private void DrawStreak(Ghost g, float from, float to, float span, Vector2 drift, Color baseCol, Vector2 side, float alpha)
+	{
+		int k = 0;
+		_ptsBuf[k] = PointAt(g, from) + drift + side;
+		_colBuf[k++] = baseCol with { A = 0f };
+		for (int i = 0; i < g.Way.Length; i++)
+			if (g.At[i] > from && g.At[i] < to)
+			{
+				_ptsBuf[k] = g.Way[i] + drift + side;
+				_colBuf[k++] = baseCol with { A = alpha * (g.At[i] - from) / span };
+			}
+		_ptsBuf[k] = PointAt(g, to) + drift + side;
+		_colBuf[k] = baseCol with { A = alpha };
+		DrawPolylineColors(_ptsBuf, _colBuf, 2f);
 	}
 
 	// The tape display: the band racing up, the counter spinning back to 0:00:00, REWIND, then PLAY. The top left
@@ -156,16 +176,16 @@ public partial class Rewind : Node2D
 	{
 		float t = (float)_ms;
 		if (Settings.Flashes && t < Race)
-			Menu.Band(_display, Mathf.RoundToInt(H + 20 - (H + 40) * t / Race), (ulong)t, 2.5f);
-		DeathScreen.Counter(_display, Menu.Timecode(t < Home ? (ulong)(_from * (1f - DeathScreen.Ease(t / Home))) : Time.GetTicksMsec() - Main.FloorStarted));
+			_display.Band(Mathf.RoundToInt(H + 20 - (H + 40) * t / Race), (ulong)t, 2.5f);
+		DeathScreen.Counter(_display, Timecode(t < Home ? (ulong)(_from * (1f - Ease(t / Home))) : Time.GetTicksMsec() - Main.FloorStarted));
 		if (_dash?.Visible == true || _battery?.Visible == true)
 			return;
 		if (t < Home)
 			DeathScreen.Sign(_display, 2, arrows: true, pressed: true);
 		else
 		{
-			float w = DeathScreen.Osd(_display, "PLAY", 16, 26, 16, 1); // the Esc menu's, as it closes
-			DeathScreen.Tri(_display, Mathf.Round(16 + w + 7), 15, 1, left: false);
+			float w = _display.Osd("PLAY", 16, 26, Colors.White);
+			_display.Tri(Mathf.Round(16 + w + 7), 15, Colors.White);
 		}
 	}
 
