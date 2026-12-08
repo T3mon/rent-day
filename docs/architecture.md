@@ -63,7 +63,10 @@ Gameplay rules are in [mechanics/](mechanics/).
   short slanted streak (straight down, rain comes toward the camera, so streaks stay short and the splashes do
   most of the work), then a splash. A drop landing by the building is drawn whole even where it crosses the
   roof's edge (it's in the air above it), so drops never pop out of walls. The wet ground is a shade darker.
-  **`tools/anim/rain.py`** draws the streaks and 4 splash variants into `art/rain/`.
+  Gusts swell the rain and lean it harder in slow waves; lightning flashes every 9–22 s (none with flashes off);
+  each window in an outer wall smears its neon on the wet street below it; the roof drips all along the outer
+  walls. **`tools/anim/rain.py`** draws the streaks (one per slant), 4 splash variants and the shimmering
+  reflection into `art/rain/`.
 - **A weapon's first look on the floor** (until anyone picks it up, drops or throws it): the katana and knife
   stand stuck in the floor (`WeaponData.PlantedLook`), the guns and bat lie flat with a faint glint now and then
   (`WeaponData.FloorShine`, drawn over the floor look). **`tools/anim/weapon_floor.py`** draws the knife's and the

@@ -599,6 +599,10 @@ public partial class TestRunner : SceneTree
 		{
 			if (rain.Falling == 0)
 				problems.Add("no drops are falling around the player, who starts outside");
+			if (rain.Reflections == 0)
+				problems.Add("no outside window throws its neon on the wet street");
+			if (rain.Eaves == 0)
+				problems.Add("the roof's edge has nowhere to drip");
 			int dry = floor.GetUsedCells().Count(cell => !rain.Outdoor(floor.ToGlobal(floor.MapToLocal(cell))));
 			if (dry == 0 || dry == floor.GetUsedCells().Count)
 				problems.Add($"{dry} of {floor.GetUsedCells().Count} floor tiles are dry: rain should fall only outside the building");
