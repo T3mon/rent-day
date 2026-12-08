@@ -80,6 +80,16 @@ Each gun has its own pick-up sound, so you can tell what you grabbed by ear.
 - You have it from the start; later it moves into the progression system with the other skills (#10).
 - Tuning is on the Player: Dash Speed, Dash Time (how long it lasts, all of it safe), Dash Cooldown.
 
+## Barrier (`barrier`, Q)
+
+- A bubble around you for 2.5 s that takes one hit for you: a bullet, a shotgun blast, a swing or a bite. It breaks on that hit, and for 0.15 s after nothing else hurts you either, so the rest of a shotgun's pellets don't kill you.
+- Not while dashing. Its wait (10 s) starts when it breaks or runs out; its tile sits beside the dash's, the dash's way.
+- The look, all pixel art at the game's size (`tools/anim/barrier.py` draws `art/barrier/` and `art/barrier.tres`; `effects/Barrier.cs` plays it): it grows out of you with a white ring (raise), then a gold shell with a white glint running round it (hold); its last 0.6 s it cracks and flickers dim toward espresso (warn); running out it bursts into specks (fade); a hit breaks it into shards with a white flash where you stood (pop), which stays there as you move on.
+- Three colours only: gold `#DEB841` (its shadow side darker), white `#FEFFFE`, espresso `#363031` for the outline.
+- You fling your hands out as it goes up (`barrier`, `gun_barrier`... in `tools/anim/anims.py`); whatever you hold stays in hand.
+- Sounds: `audio/barrier_up.wav` going up, `audio/barrier_pop.wav` when it breaks (real recordings, levelled to the dash and glass).
+- Tuning is on the Player: Barrier Time, Barrier Cooldown, Barrier Grace.
+
 ## Admin panel (`admin_panel`, F1)
 
 Testing switches and tools, in runs from the editor only: see [testing.md](testing.md).

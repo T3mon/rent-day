@@ -81,6 +81,8 @@ public partial class Player : Character
 	private static readonly AudioStream NeckSnap = GD.Load<AudioStream>("res://audio/neck_snap.wav");
 	private static readonly AudioStream Whoosh = GD.Load<AudioStream>("res://audio/melee/swoosh.tres");
 	private static readonly AudioStream DashWhoosh = GD.Load<AudioStream>("res://audio/dash.tres"); // one of six, at random
+	private static readonly AudioStream BarrierUpSound = GD.Load<AudioStream>("res://audio/barrier_up.wav");   // armour snapping on
+	private static readonly AudioStream BarrierPopSound = GD.Load<AudioStream>("res://audio/barrier_pop.wav"); // a sci-fi impact
 
 	private Camera2D _camera;
 	private AudioStreamPlayer2D _blowSound, _finalBlowSound, _grabSound, _struggleSound, _bodyFallSound;
@@ -128,7 +130,7 @@ public partial class Player : Character
 		AddChild(_dashSound);
 		_barrierVisual = new Barrier { ZIndex = 1, Visible = false }; // drawn just over the player sprite
 		AddChild(_barrierVisual);
-		_barrierSound = new AudioStreamPlayer2D { Stream = DashWhoosh, VolumeDb = 4f, PitchScale = 1.35f };
+		_barrierSound = new AudioStreamPlayer2D { Stream = BarrierUpSound };
 		AddChild(_barrierSound);
 		Died += () => DropShield(Visual.Transform.X); // shot from behind: he goes down with you
 		Died += () =>
@@ -205,8 +207,9 @@ public partial class Player : Character
 		{
 			BarrierLeft = BarrierTime;
 			_barrierVisual.SetActive(BarrierLeft);
-			_barrierSound.PitchScale = 1.35f;
+			_barrierSound.Stream = BarrierUpSound;
 			_barrierSound.Play();
+			Act(BarrierPose); // the hands fling out as the bubble pops up
 		}
 
 		if (Input.IsActionJustPressed("dash") && DashWait <= 0f && _shield == null)
@@ -322,7 +325,7 @@ public partial class Player : Character
 		_barrierGraceLeft = BarrierGrace;
 		BarrierWait = DevSettings.Current.NoCooldowns ? 0f : BarrierCooldown;
 		_barrierVisual.Shatter(GlobalPosition);
-		_barrierSound.PitchScale = 0.72f;
+		_barrierSound.Stream = BarrierPopSound;
 		_barrierSound.Play();
 		ShakeCamera.Shake(2.2f);
 		HitStop.Freeze(this, 0.04f);

@@ -5,31 +5,30 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'anim'))
 from pngio import png
 
 SIZE = 14
-GOLD = (253, 238, 130, 255)
-AMBER = (255, 154, 74, 255)
-MAGENTA = (255, 43, 214, 255)
-CYAN = (45, 226, 230, 255)
-WHITE = (255, 255, 255, 255)
+SOFT = (216, 210, 232, 255)   # the figure: pale, like the dash icon's runner
+CYAN = (222, 184, 65, 255)    # the bubble: gold #DEB841, as in art/barrier
+DEEP = (150, 118, 52, 255)    # the bubble's shadow side
+WHITE = (254, 255, 254, 255)
 
-# Faceted gold/amber octagon with cyan & magenta inner plasma arcs (mix of Concept 2 + 3).
+# The player standing in the barrier's bubble, lit on the upper left like the bubble in art/barrier.
 ICON = """
-....GGGGGG....
-...A......A...
-..A..CCCC..A..
-.A..C....C..A.
-G..M......C..G
-G.M...WW...G.G
-G.M..WWWW..M.G
-G.C...WW...M.G
-G..C......M..G
-.A..M....M..A.
-..A..MMMM..A..
-...A......A...
-....GGGGGG....
+....WCCCCD....
+..WC......DD..
+.C....##....D.
+.C....##....D.
+C...######...D
+C..#.####.#..D
+C....####....D
+C....#..#....D
+C....#..#....D
+.C..##..##..D.
+.C..........D.
+..CD......DD..
+....DDDDDD....
 ..............
 """
 
-PALETTE = {'G': GOLD, 'A': AMBER, 'M': MAGENTA, 'C': CYAN, 'W': WHITE}
+PALETTE = {'#': SOFT, 'C': CYAN, 'D': DEEP, 'W': WHITE}
 
 scale = int(sys.argv[1]) if len(sys.argv) > 1 else 1
 out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), '..', '..', 'art', 'icons', 'barrier.png')

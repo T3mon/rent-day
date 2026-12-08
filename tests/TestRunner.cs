@@ -509,6 +509,7 @@ public partial class TestRunner : SceneTree
 		everyone.AddRange(kinds.Where(k => k != "" && k != "gun_").Select(k => k + "swing"));
 		var player = new List<string> { "choke", "fin_knife", "fin_bat", "fin_fists", "kick", "shield_grab", "snap", "shove", "die_kick", "die_crawl", "die_one_arm" };
 		player.AddRange(kinds.Select(k => k + "shield"));
+		player.AddRange(kinds.Select(k => k + "barrier"));
 		player.AddRange(kinds.SelectMany(k => "fblr".Select(way => k + "dash_" + way)));
 		var enemy = new List<string> { "held" };
 		enemy.AddRange(kinds.Select(k => k + "look"));

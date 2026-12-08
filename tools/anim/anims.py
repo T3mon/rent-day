@@ -647,6 +647,30 @@ def dodge_animations():
     return A
 
 
+def barrier_cast(base, free_right=True):
+    """Raising the barrier (Player, 0.27 s, timed to its bubble in art/barrier): the hands pull in to the
+    chest, then fling out to the sides as the bubble pops up, and ease back. A weapon hand keeps its grip."""
+    def pose(shear, body, head, rh, lh):
+        p = dict(base, shear=shear, body=body, head=head, lh=lh)
+        if free_right:
+            p['rh'] = rh
+        return p
+    gather = pose(-1.0, (-1, 0), (-1, 0), (4, 4), (4, -4))
+    push = pose(1.5, (1, 0), (1.5, 0), (6, 13), (6, -13))
+    hold = pose(0.5, (0.5, 0), (0.5, 0), (4, 12), (4, -12))
+    return [(blend(base, gather, 0.5), 25), (gather, 40), (blend(gather, push, 0.5), 20), (push, 60),
+            (blend(push, hold, 0.5), 40), (hold, 45), (blend(hold, base, 0.5), 40)]
+
+
+def barrier_animations():
+    """The player's own: raising the barrier, with whatever is in hand."""
+    return {'barrier': barrier_cast({}),
+            'gun_barrier': barrier_cast(GUN, free_right=False),
+            'bat_barrier': barrier_cast(bat_pose(0), free_right=False),
+            'knife_barrier': barrier_cast(KNIFE_REST, free_right=False),
+            'katana_barrier': barrier_cast(katana_pose(0), free_right=False)}
+
+
 def animations():
     A = {}
     fists = {}

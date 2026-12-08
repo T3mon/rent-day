@@ -51,6 +51,10 @@ Gameplay rules are in [mechanics/](mechanics/).
   a pistol shows its grip.
 - **Ability icons** for the HUD (and later the progression system): **`tools/icons/<name>.py`** (Python, no
   packages) draws `art/icons/<name>.png`, one 14 px picture, shown in a 16 px square (`Main.Tile`); rebuild with `py tools/icons/dash.py`.
+- **Skill effects** are pixel art like everything else, never lines drawn in code (those come out sharper than
+  the game's pixels and look pasted on). The barrier's bubble: **`tools/anim/barrier.py`** draws its strips
+  (raise, hold, warn, fade, pop) into `art/barrier/` and `art/barrier.tres`, which `effects/Barrier.cs` plays;
+  the player's own pose for raising it (`barrier`, `gun_barrier`...) is in `tools/anim/anims.py`.
 - **Props, walls and floors** are generated too: **`tools/props/build.py`** (Python with Pillow) draws
   every `props/<name>.png`, the wall tiles `levels/walls3.png` and the floor tiles `levels/floors4.png` and `.tres`
   (drawn in `tools/props/floors.py`; the test level still uses the older `floors3`);
@@ -266,4 +270,17 @@ Gameplay rules are in [mechanics/](mechanics/).
   open bugs about it. The loading screen reads on the main thread instead, a few pieces a frame.
 - **Testing switches stay local:** git ignores local changes to `debug/dev_settings.tres`, so the
   repository always holds a normal game.
+- **A skill's look is made like the characters, not drawn in code.** The barrier's first look drew lines and
+  shapes each frame in `_Draw`, and it felt pasted onto the game. Why, so the next skill skips it:
+  - Lines drawn in code come out at the window's size (the stretch mode is `canvas_items`), four times sharper
+    than the 400x225 art; half-pixel sizes and smooth spinning shimmer instead of stepping.
+  - No dark outline and no light side, where every character and prop has both.
+  - Too many colours (gold, amber, magenta, cyan, pink): the game's effects use two or three.
+  - Shapes that read as a screen overlay (a spinning octagon, orbiting arcs), not a thing in the room.
+  - Moves only by spinning and fading; nothing grows, holds, cracks or breaks.
+  - The player didn't react, and the sound was another skill's sound pitched up and down.
+  - The way that worked: a Python script draws frame strips at the game's pixel size (`tools/anim/barrier.py`),
+    with an outline, a lit side, a few colours, and an animation for every moment (raise, hold, warn, fade,
+    pop) timed in frames; a pose for the player; its own real recordings. Check it in a capture of the
+    running game next to the characters before calling it done.
 - **No other game's name anywhere in the repository** (code, comments, commits, docs).

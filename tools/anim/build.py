@@ -21,7 +21,7 @@ def save_strip(path, frames, size):
     pp.png(path, size * len(frames), size, rows)
 
 
-EXTRA = {'dodger': an.dodge_animations}  # a character's own animations, on top of everyone's
+EXTRA = {'dodger': an.dodge_animations, 'player': an.barrier_animations}  # a character's own animations, on top of everyone's
 DYING = {'player'}  # who has the dying animations (dying.py)
 
 
