@@ -34,6 +34,7 @@ public partial class TestRunner : SceneTree
 	{
 		DevSettings.Current.Reset(); // a normal game, whatever the local switches say
 		Settings.ApplyTestDefaults(); // normal speed, difficulty, and hold modes regardless of local settings.json
+		SkillTree.UseDefaultsForTests(); // every skill of the game on, whatever the local skills.json says
 		GD.Seed(1);
 		Walk("res://");
 
@@ -62,6 +63,7 @@ public partial class TestRunner : SceneTree
 		await DecoyDistractsAndShatters();
 		await AccessibilitySettingsWork();
 		await RainStaysOutdoors();
+		await SkillTreeSwitches();
 	}
 
 	private async Task Frames(int n)
@@ -766,6 +768,57 @@ public partial class TestRunner : SceneTree
 		}
 		Check("rain lands only outdoors on level 1, and lightning fades out deep inside the building", problems);
 		main.Free();
+		await Frames(1);
+	}
+
+	// The skill tree: an upgrade goes on only after the card before it, turning a skill off takes its upgrades
+	// with it (and nothing in other rows), and a skill switched off can't be used.
+	private async Task SkillTreeSwitches()
+	{
+		var world = new Node2D();
+		Root.AddChild(world);
+		CurrentScene = world;
+		var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+		world.AddChild(player);
+		await Frames(2);
+		var problems = new List<string>();
+
+		foreach (SkillTree.Node node in SkillTree.Nodes)
+		{
+			if (node.Needs.Any(need => SkillTree.Nodes.All(other => other.Id != need)))
+				problems.Add($"{node.Id} needs a node that isn't on the tree");
+		}
+		if (SkillTree.Toggle("ram_dash") || SkillTree.Has("ram_dash"))
+			problems.Add("RAM DASH went on before QUICK DASH");
+		SkillTree.Toggle("quick_dash");
+		SkillTree.Toggle("ram_dash");
+		if (!SkillTree.Has("ram_dash"))
+			problems.Add("RAM DASH didn't go on after QUICK DASH");
+		SkillTree.Toggle("dash");
+		if (SkillTree.Has("dash") || SkillTree.Has("quick_dash") || SkillTree.Has("ram_dash"))
+			problems.Add("turning DASH off left one of its upgrades on");
+		if (!SkillTree.Has("blink"))
+			problems.Add("turning DASH off turned off BLINK, another row");
+		if (player.TryDash())
+			problems.Add("dash worked while switched off");
+		if (SkillTree.Nodes.GroupBy(node => (node.Kind == SkillTree.Kind.Passive, node.Row, node.Col, node.Lane)).Any(spot => spot.Count() > 1))
+			problems.Add("two badges share a spot on the SKILLS page");
+		foreach (SkillTree.Node node in SkillTree.Nodes)
+		{
+			if (!ResourceLoader.Exists(SkillTree.IconPath(node)))
+				problems.Add($"{node.Id} has no icon");
+		}
+		SkillTree.UseDefaultsForTests();
+		SkillTree.Toggle("quick_dash");
+		SkillTree.Toggle("ram_dash");
+		SkillTree.Toggle("double_dash");
+		if (SkillTree.Has("ram_dash") || !SkillTree.Has("double_dash"))
+			problems.Add("both sides of the DASH fork were on at once");
+		SkillTree.UseDefaultsForTests();
+		if (!player.TryDash())
+			problems.Add("dash didn't work once switched back on");
+		Check("skill tree switches go on in order, turn off the upgrades after them, and switch skills off", problems);
+		world.Free();
 		await Frames(1);
 	}
 

@@ -6,3 +6,7 @@ __pycache__/
 addons/godot_ai/
 /builds/
 /tools/levels/plans/
+
+# Local only
+.vscode/
+/CLAUDE.md

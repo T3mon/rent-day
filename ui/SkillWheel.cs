@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace RentDay;
@@ -32,7 +33,7 @@ public partial class SkillWheel : Control
 	public int SlotCount => Skills.Count;
 	public int CurrentTileSize => ComputeLayout(Skills.Count).TileSize;
 
-	private IReadOnlyList<ActiveSkill> Skills => _player?.ActiveSkills ?? Array.Empty<ActiveSkill>();
+	private IReadOnlyList<ActiveSkill> Skills => _player?.ActiveSkills.Where(skill => SkillTree.Allows(skill.Id)).ToList() ?? (IReadOnlyList<ActiveSkill>)Array.Empty<ActiveSkill>(); // only skills switched on in the tree
 
 	public void Bind(Player player) => _player = player;
 

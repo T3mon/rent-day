@@ -173,6 +173,7 @@ Gameplay rules are in [mechanics/](mechanics/).
   races up and the counter spins back to 0:00:00, then PLAY for a second. The top-left sign gives way to the
   HUD's dash and battery.
 - **`ui/SkillWheel.cs`**: radial skill selector opened on Middle Mouse (`skill_wheel`), added to the HUD by `Main`. Reads `Player.ActiveSkills` dynamically and scales its pixel-stepped backing disc, ring radius, and card size to fit however many active skills the player has without slowing the game.
+- **`core/SkillTree.cs`** + **`ui/MenuSkills.cs`**: the skill tree, read left to right: one row per skill (the skill, then its upgrades, each needing the one before; some fork into two ways of playing, only one of which can be on) and a row of passives. The SKILLS page (K in a floor, or SKILLS in the Esc menu) shows the picked node big on the left and the tree as scrolling icon badges on the right: cyan frames are in the game, yellow ones not made yet; ON is lit with a tick, OFF dimmed, LOCKED dark with a padlock. To fix (Gemini): the page looks too pixelated and is hard to look at. For now each node is just on or off (no points yet), saved in `skills.json` beside `settings.json`. A skill switched off can't be used and leaves the wheel. Passives sit on their own PASSIVES tab (Tab or a click). Icons: `art/icons/<node id>.png`, passives in `art/icons/passives/`, drawn by `tools/icons/skill_tree.py` (an upgrade is its skill's icon with a corner mark).
 - **`core/Music.cs`**: all music, one player that outlives scene changes (menu song, floor songs, the
   clear song, skip, shuffle, loop, volume). Rules in [mechanics/music.md](mechanics/music.md).
 - **`core/SaveGame.cs`**: one JSON file per named playthrough in `Documents/My Games/Rent Day/Saves`
@@ -205,7 +206,7 @@ Gameplay rules are in [mechanics/](mechanics/).
   `DevSettings.Switches` (both `ActiveSummary()` and `AdminPanel` read it).
 - A new shader: its path in `Menu.Shaders` (`ui/MenuLoading.cs`) too, so the loading screen builds it up front (else it
   may stutter the first time it shows).
-- A new active skill: add an `ActiveSkill` entry in `Player.CreateDefaultSkills()` (or call `Player.RegisterSkill` at runtime), and `ui/SkillWheel.cs` displays and triggers it automatically.
+- A new active skill: add an `ActiveSkill` entry in `Player.CreateDefaultSkills()` (or call `Player.RegisterSkill` at runtime), and `ui/SkillWheel.cs` displays and triggers it automatically. Give it a node in `core/SkillTree.cs` with the same id, and start its `Try...` method with `if (!SkillTree.Has("<id>")) return false;`.
 - A new action (key): in Project Settings → Input Map, and a line in `Keys` in `ui/Menu.cs`, so it shows
   on the controls page and can be changed.
 - A new sound effect: an `AudioStreamPlayer2D` as usual; it lands on the Effects bus by itself.

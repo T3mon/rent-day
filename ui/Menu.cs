@@ -16,9 +16,9 @@ public partial class Menu : Control
 
 	[Export] public bool Paused;
 
-	private enum View { Main, Pause, Load, NewGame, Settings, Confirm, Music, Loading }
+	private enum View { Main, Pause, Load, NewGame, Settings, Confirm, Music, Loading, Skills }
 
-	private static readonly string[] PauseItems = { "RESUME", "LOAD GAME", "MUSIC", "SETTINGS", "QUIT TO MENU" };
+	private static readonly string[] PauseItems = { "RESUME", "SKILLS", "LOAD GAME", "MUSIC", "SETTINGS", "QUIT TO MENU" };
 	private static readonly string[] MusicRows = { "PLAYER", "SHUFFLE", "LOOP", "VOLUME", "BACK" }; // PLAYER: back, pause, next
 
 	// The Settings page: each row's value is in Settings.Values, under its key.
@@ -61,7 +61,7 @@ public partial class Menu : Control
 		(null, "SLOW MOTION", "slow_motion"), (null, "DASH", "dash"), (null, "BARRIER", "barrier"), (null, "BLINK", "blink"), (null, "DECOY", "decoy"), (null, "SKILL WHEEL", "skill_wheel"),
 		("MOVE", null, null), (null, "MOVE UP", "move_up"), (null, "MOVE DOWN", "move_down"), (null, "MOVE LEFT", "move_left"),
 		(null, "MOVE RIGHT", "move_right"), (null, "LOOK AHEAD", "look"),
-		("GAME", null, null), (null, "RESTART FLOOR", "restart"), (null, "PAUSE", "ui_cancel"), (null, "NEXT SONG", "next_song"),
+		("GAME", null, null), (null, "RESTART FLOOR", "restart"), (null, "PAUSE", "ui_cancel"), (null, "NEXT SONG", "next_song"), (null, "SKILL TREE", "skill_tree"),
 		(null, "RESET TO DEFAULT KEYS", ""),
 	};
 	private static readonly (string Label, string Action)[] KeyRows = Keys.Where(entry => entry.Group == null).Select(entry => (entry.Label, entry.Action)).ToArray();
@@ -87,7 +87,7 @@ public partial class Menu : Control
 			ReadyLoading();
 			return;
 		}
-		_view = Paused ? View.Pause : View.Main;
+		_view = StartOnSkills ? View.Skills : Paused ? View.Pause : View.Main;
 		_saves = SaveGame.All();
 		if (!Paused)
 		{
@@ -127,6 +127,7 @@ public partial class Menu : Control
 		View.NewGame => 3, // START, NEW NAME, BACK
 		View.Settings => (_tab == ControlsTab ? KeyRows.Length : Rows[_tab].Length) + 1,
 		View.Music => Music.Songs.Length + MusicRows.Length, // the song list, then the player's rows
+		View.Skills => SkillTree.Nodes.Length,
 		_ => 2,
 	};
 
@@ -163,6 +164,9 @@ public partial class Menu : Control
 						break;
 					case "TEST ROOM":
 						Main.GoToTestRoom(GetTree());
+						break;
+					case "SKILLS":
+						Go(View.Skills);
 						break;
 					case "MUSIC":
 						Go(View.Music);
@@ -228,6 +232,9 @@ public partial class Menu : Control
 					Toast("PAUSE IS ALWAYS ESC");
 				else
 					_rebinding = true;
+				break;
+			case View.Skills:
+				SwitchSkill();
 				break;
 			case View.Music:
 				if (_sel < Music.Songs.Length)
@@ -357,7 +364,13 @@ public partial class Menu : Control
 		Viewport viewport = GetViewport(); // picking New game or Load takes this menu out of the tree
 		bool settings = _view == View.Settings;
 		int count = Count();
-		if (Pressed(e, "ui_up", "move_up"))
+		if (_view == View.Skills && e is InputEventKey { Pressed: true, Keycode: Key.Tab })
+			SkillTabTo(1 - _skillTab);
+		else if (_view == View.Skills && WalkKey(e) is Vector2 way)
+			WalkTree(way);
+		else if (_view == View.Skills && e.IsActionPressed("skill_tree")) // the key that opened it closes it
+			Back();
+		else if (Pressed(e, "ui_up", "move_up"))
 			_sel = settings ? Math.Max(-1, _sel - 1) : (_sel - 1 + count) % count;
 		else if (Pressed(e, "ui_down", "move_down"))
 			_sel = settings ? Math.Min(count - 1, _sel + 1) : (_sel + 1) % count;
@@ -373,6 +386,10 @@ public partial class Menu : Control
 			return;
 		viewport.SetInputAsHandled();
 	}
+
+	private static Vector2? WalkKey(InputEvent e) =>
+		Pressed(e, "ui_up", "move_up") ? Vector2.Up : Pressed(e, "ui_down", "move_down") ? Vector2.Down
+		: Pressed(e, "ui_left", "move_left") ? Vector2.Left : Pressed(e, "ui_right", "move_right") ? Vector2.Right : null;
 
 	private static bool Pressed(InputEvent e, string action, string alsoAction) =>
 		e.IsActionPressed(action, allowEcho: true) || e.IsActionPressed(alsoAction, allowEcho: true);
@@ -413,7 +430,8 @@ public partial class Menu : Control
 		{
 			if (HitAt(motion.Position) is { } hover)
 			{
-				_sel = hover.Tab >= 0 ? -1 : hover.Index;
+				if (_view != View.Skills || hover.Tab < 0) // on the SKILLS page a tab only changes on a click
+					_sel = hover.Tab >= 0 ? -1 : hover.Index;
 				if (hover.Col >= 0)
 					_col = hover.Col;
 				if (motion.ButtonMask.HasFlag(MouseButtonMask.Left)) // dragging along a bar
@@ -426,10 +444,17 @@ public partial class Menu : Control
 		AcceptEvent(); // before acting: picking New game or Load takes this menu out of the tree
 		if (button.ButtonIndex == MouseButton.Right)
 			Back();
+		else if (button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && _view == View.Skills)
+			ScrollTree(button.ButtonIndex == MouseButton.WheelDown ? 1 : -1);
 		else if (button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && _view == View.Settings && (_tab == ControlsTab || Rows[_tab].Length > 6))
 			_sel = Math.Clamp(Math.Max(_sel, 0) + (button.ButtonIndex == MouseButton.WheelDown ? 1 : -1), 0, Count() - 1);
 		else if (button.ButtonIndex == MouseButton.Left && HitAt(button.Position) is { } hit)
 		{
+			if (hit.Tab >= 0 && _view == View.Skills)
+			{
+				SkillTabTo(hit.Tab);
+				return;
+			}
 			if (hit.Tab >= 0)
 			{
 				_tab = hit.Tab;
@@ -463,6 +488,8 @@ public partial class Menu : Control
 	public override void _Draw()
 	{
 		_hits.Clear();
+		if (_tree != null)
+			_tree.Visible = _view == View.Skills;
 		if (_view == View.Loading && _shownAt == 0)
 			return; // a quick load never shows the loading screen
 		ulong now = Time.GetTicksMsec();
@@ -488,6 +515,9 @@ public partial class Menu : Control
 			case View.Music:
 				DrawMusic(now);
 				break;
+			case View.Skills:
+				DrawSkills(now);
+				break;
 			case View.Loading:
 				DrawLoading(now);
 				break;
@@ -495,8 +525,8 @@ public partial class Menu : Control
 				DrawConfirm(now);
 				break;
 		}
-		// Over everything: a tracking band rolling down (held still on settings, to keep them easy to read) and scanlines.
-		if (_view != View.Settings && Settings.Flashes)
+		// Over everything: a tracking band rolling down (not on settings or skills, to keep them easy to read) and scanlines.
+		if (_view is not (View.Settings or View.Skills) && Settings.Flashes)
 			this.Band((int)(now / 38 % (H + 40)) - 20, now);
 		this.Lines();
 		if (_toast != null && now < _toastUntil)
@@ -666,7 +696,7 @@ public partial class Menu : Control
 	private void DrawPause(ulong now)
 	{
 		Corner(now);
-		Panel(76, 108);
+		Panel(76, 125);
 		DrawList(PauseItems, 100);
 	}
 

@@ -407,6 +407,8 @@ public partial class Player : Character
 	// Projects a walking holographic decoy toward `aimDirection` (or the mouse cursor). Used by V and the skill wheel.
 	public bool TryDecoy(Vector2? aimDirection = null)
 	{
+		if (!SkillTree.Has("decoy"))
+			return false;
 		if (IsDead || DecoyWait > 0f || DecoyUp || Dodging || _shield != null)
 			return false;
 		Vector2 aim;
@@ -438,6 +440,8 @@ public partial class Player : Character
 	// Raises the 1-hit barrier sphere if ready. Used by both the Q hotkey and the skill wheel.
 	public bool TryBarrier()
 	{
+		if (!SkillTree.Has("barrier"))
+			return false;
 		if (IsDead || BarrierWait > 0f || BarrierUp || Dodging)
 			return false;
 		BarrierLeft = BarrierTime;
@@ -451,6 +455,8 @@ public partial class Player : Character
 	// Starts a dash in `direction` (or current WASD / aim direction if omitted). Used by Space and the skill wheel.
 	public bool TryDash(Vector2? direction = null)
 	{
+		if (!SkillTree.Has("dash"))
+			return false;
 		if (IsDead || DashWait > 0f || _shield != null || Dodging)
 			return false;
 		Vector2 move = direction ?? Input.GetVector("move_left", "move_right", "move_up", "move_down");
@@ -469,6 +475,8 @@ public partial class Player : Character
 	// Lands at the cursor (up to BlinkDistance), walking back in 4 px steps if the exact spot is blocked.
 	public bool TryBlink()
 	{
+		if (!SkillTree.Has("blink"))
+			return false;
 		if (IsDead || BlinkWait > 0f || Dodging || _shield != null)
 			return false;
 		Vector2 toMouse = GetGlobalMousePosition() - GlobalPosition;
@@ -582,7 +590,7 @@ public partial class Player : Character
 			SlowMotion.Set(1f);
 			_refillWait = RefillDelay;
 		}
-		else if (!SlowMotion.On && justPressed && SlowReady)
+		else if (!SlowMotion.On && justPressed && SlowReady && SkillTree.Has("slow_motion"))
 			SlowMotion.Set(SlowSpeed);
 
 		if (SlowMotion.On)
