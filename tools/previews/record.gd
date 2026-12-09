@@ -24,6 +24,7 @@ var _player: Node2D = null
 var _enemy: Node2D = null
 var _cam: Camera2D = null
 var _cam_target := Vector2(434.0, 390.0)
+var _cam_offset := Vector2.ZERO
 var _bullet_scene: PackedScene = null
 var _pistol: Resource = null
 var _bat: Resource = null
@@ -68,7 +69,13 @@ func _start_next_clip() -> void:
 		return
 
 	var clip: String = _clips[_clip_index]
-	DirAccess.make_dir_recursive_absolute(OUT_DIR.path_join(clip))
+	var clip_dir: String = OUT_DIR.path_join(clip)
+	DirAccess.make_dir_recursive_absolute(clip_dir)
+	var dir := DirAccess.open(clip_dir)
+	if dir:
+		for f in dir.get_files():
+			if f.ends_with(".png"):
+				dir.remove(f)
 	_tick = 0
 	_saved = 0
 	print("recording ", clip, "...")
@@ -111,9 +118,11 @@ func _setup_stage(clip: String) -> void:
 			_warp_world(Vector2(474.0, 390.0))
 			_enemy = _spawn_enemy(Vector2(474.0, 390.0), 180.0)
 		"dash_1":
+			_cam_target = Vector2(396.0, 390.0)
 			_player.global_position = Vector2(380.0, 390.0)
 			_warp_world(Vector2(488.0, 390.0))
 		"dash_2":
+			_cam_target = Vector2(424.0, 390.0)
 			_player.global_position = Vector2(382.0, 390.0)
 			_warp_world(Vector2(482.0, 390.0))
 			_enemy = _spawn_enemy(Vector2(482.0, 390.0), 180.0)
@@ -151,6 +160,7 @@ func _setup_stage(clip: String) -> void:
 			_warp_world(Vector2(474.0, 392.0))
 			_enemy = _spawn_enemy(Vector2(474.0, 390.0), 180.0)
 
+	_cam_offset = _cam_target - _player.global_position if _player else Vector2.ZERO
 	if _cam:
 		_cam.global_position = _cam_target
 
@@ -208,6 +218,8 @@ func _process(_delta: float) -> bool:
 			_cam.global_position = _cam_target
 		return false
 
+	if _player and is_instance_valid(_player):
+		_cam_target = _cam_target.lerp(_player.global_position + _cam_offset, 0.22)
 	if _cam:
 		_cam.global_position = _cam_target
 

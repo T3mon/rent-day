@@ -20,7 +20,10 @@ public partial class Menu
 	private static readonly Color PanelFill = new(0.04f, 0.02f, 0.08f);
 	private const float Badge = 32, IconSize = 28, ColStep = 58, FirstCol = 80, LaneOffset = 18;
 	private const float RowHeight = 40, ForkHeight = 76;
-	private const int PreviewWidth = 138, PreviewHeight = 60, PreviewFrameMs = 80, PreviewSlowFrameMs = 175, PreviewGapMs = 180;
+	private const int PreviewWidth = 138, PreviewHeight = 60, PreviewRecordFps = 15;
+	private const int PreviewFrameMs = (1000 + PreviewRecordFps / 2) / PreviewRecordFps; // 1.0x at recording fps
+	private const int PreviewSlowFrameMs = (2000 + PreviewRecordFps / 2) / PreviewRecordFps; // 0.5x replay pass
+	private const int PreviewGapMs = 180, PreviewHit = -2;
 	private static readonly string[] SkillTabs = { "ACTIVES", "PASSIVES" };
 	private static readonly Rect2 TreeArea = new(156, 28, 236, 180);
 
@@ -264,8 +267,10 @@ public partial class Menu
 		this.Osd(node.Name, left, 104, Colors.White);
 		if (node.Kind == SkillTree.Kind.Skill)
 		{
+			string key = KeyName(node.Id, 0);
 			float labelX = left + this.Text("SKILL", left, 115, SmallFont, 8, Dim) + 8f;
-			DrawSkillKeycap(KeyName(node.Id, 0), labelX, 107f);
+			float keyW = key is "LMB" or "RMB" ? 7f : Math.Max(11f, Width(key, SmallFont, 8) + 6f);
+			Keycap(key, labelX + keyW / 2f, 112f);
 		}
 		else
 		{
@@ -372,22 +377,9 @@ public partial class Menu
 			for (int i = 0; i < clips.Length; i++)
 				this.R(pipLeft + 2 + i * 5, pipTop + 2, 3, 2, i == _previewClip ? (_previewSlow ? Magenta : Cyan) : Dim);
 		}
-		_hits.Add((new Rect2(left, 28, width, 62), -2, -1, -1));
+		_hits.Add((new Rect2(left, 28, width, 62), PreviewHit, -1, -1));
 
 		this.Outline(left, 28, width, 62, node.Built ? Cyan with { A = 0.7f } : Track);
-	}
-
-	// Crisp physical keycap badge for a skill's bound key (e.g. [ ALT ], [ SPACE ], [ Q ]) so it stands out at a glance.
-	private void DrawSkillKeycap(string key, float x, float top)
-	{
-		if (string.IsNullOrEmpty(key))
-			return;
-		float keyW = Mathf.Max(14f, Style.Width(key, SmallFont, 8) + 8f);
-		float keyH = 11f;
-		this.R(x + 1, top + 1, keyW, keyH, Ink);
-		this.R(x, top, keyW, keyH, Colors.White);
-		this.R(x, top + keyH - 1, keyW, 1, Soft); // subtle bottom bevel so it reads like a physical keycap
-		this.Text(key, x + keyW / 2f, top + 8f, SmallFont, 8, Ink, HorizontalAlignment.Center);
 	}
 
 	private static IEnumerable<string> Wrap(string text, float width)
