@@ -1,6 +1,6 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://bkr0qnwax8w50"]
 
-[ext_resource type="Texture2D" path="res://weapons/knife_planted.png" id="t0"]
+[ext_resource type="Texture2D" uid="uid://deauv7suwctn3" path="res://weapons/knife_planted.png" id="t0"]
 
 [sub_resource type="AtlasTexture" id="a0_0"]
 atlas = ExtResource("t0")
@@ -208,7 +208,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("a0_28")
 }],
-"loop": true,
+"loop": 1,
 "name": &"idle",
 "speed": 14.0
 }]

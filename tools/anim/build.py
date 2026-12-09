@@ -73,7 +73,7 @@ def write(name, anims):
     path = f'{OUT}{name}.tres'
     uid = _uid(path)
     head = '[gd_resource type="SpriteFrames" format=3%s]' % (f' uid="{uid}"' if uid else '')
-    meta = ''.join(f'metadata/slide_{key} = PackedFloat32Array({", ".join(map(str, a[3]))})\n'
+    meta = ''.join(f'metadata/slide_{key} = PackedFloat32Array({", ".join(str(int(v)) if v == int(v) else str(v) for v in a[3])})\n'
                    for key, a in sorted(anims.items()) if len(a) > 3)
     text = head + '\n\n' + '\n'.join(res) + '\n\n' + '\n'.join(subs) + '\n[resource]\nanimations = [' + ', '.join(entries) + ']\n' + meta
     open(path, 'w', encoding='utf-8', newline='\n').write(text)

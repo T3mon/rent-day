@@ -149,7 +149,7 @@ animations = [{
 "duration": 0.038,
 "texture": SubResource("a0_9")
 }],
-"loop": false,
+"loop": 0,
 "name": &"out",
 "speed": 1.0
 }, {
@@ -187,7 +187,7 @@ animations = [{
 "duration": 0.038,
 "texture": SubResource("a1_10")
 }],
-"loop": false,
+"loop": 0,
 "name": &"in",
 "speed": 1.0
 }, {
@@ -213,7 +213,7 @@ animations = [{
 "duration": 0.034,
 "texture": SubResource("a2_6")
 }],
-"loop": false,
+"loop": 0,
 "name": &"trail",
 "speed": 1.0
 }]

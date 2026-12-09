@@ -12,6 +12,7 @@ Drawn at the game's own size with the weapons' own colours and near-black outlin
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pngio import png, read_png
+from build import _uid
 
 WEAPONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'weapons')
 FPS = 14
@@ -98,11 +99,12 @@ def save(name, anims):
         pic = name if anim == 'idle' else f'{name}_{anim}'
         rows = [[px for f, _ in frames for px in f[y]] for y in range(h)]
         png(os.path.join(WEAPONS, pic + '.png'), w * len(frames), h, rows)
-        res.append(f'[ext_resource type="Texture2D" path="res://weapons/{pic}.png" id="t{i}"]')
+        uid = _uid(os.path.join(WEAPONS, pic + '.png.import'))  # shortcut: a new strip has none until Godot imports it, so run this again after
+        res.append(f'[ext_resource type="Texture2D"{f" uid=\"{uid}\"" if uid else ""} path="res://weapons/{pic}.png" id="t{i}"]')
         subs += [f'[sub_resource type="AtlasTexture" id="a{i}_{j}"]\natlas = ExtResource("t{i}")\nregion = Rect2({j * w}, 0, {w}, {h})\n'
                  for j in range(len(frames))]
         fr = ', '.join(f'{{\n"duration": {round(s * FPS, 3)!r},\n"texture": SubResource("a{i}_{j}")\n}}' for j, (_, s) in enumerate(frames))
-        entries.append(f'{{\n"frames": [{fr}],\n"loop": true,\n"name": &"{anim}",\n"speed": {FPS}.0\n}}')
+        entries.append(f'{{\n"frames": [{fr}],\n"loop": 1,\n"name": &"{anim}",\n"speed": {FPS}.0\n}}')
         print(pic, len(frames), 'frames')
     tres = os.path.join(WEAPONS, name + '.tres')
     old = open(tres, encoding='utf-8').readline() if os.path.exists(tres) else ''

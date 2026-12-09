@@ -9,9 +9,10 @@
 Native game resolution (1 picture pixel = 1 game pixel), dark ink outlines around solid pixels,
 dithered fade edges, and Rent Day's tight VCR palette (cyan, hot pink, ice white, deep ink — zero green).
 """
-import math, os, random, re, sys
+import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pngio import png
+from build import _uid as uid_of  # a .tres: its own uid, not its first picture's
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'decoy')
 TRES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'decoy.tres')
@@ -242,12 +243,6 @@ def anim_daze():
     return frames, ms, size, True
 
 
-def uid_of(path):
-    if not os.path.exists(path):
-        return None
-    text = open(path, encoding='utf-8').read()
-    m = re.search(r'uid="(uid://\w+)"', text)
-    return m and m.group(1)
 
 
 def save():
@@ -271,7 +266,7 @@ def save():
             sid = f'a{i}_{j}'
             subs.append(f'[sub_resource type="AtlasTexture" id="{sid}"]\natlas = ExtResource("t{i}")\nregion = Rect2({j * size}, 0, {size}, {size})\n')
             fr.append(f'{{\n"duration": {dur / 1000!r},\n"texture": SubResource("{sid}")\n}}')
-        loop_str = 'true' if loop else 'false'
+        loop_str = int(loop)
         entries.append(f'{{\n"frames": [{", ".join(fr)}],\n"loop": {loop_str},\n"name": &"{key}",\n"speed": 1.0\n}}')
 
     tres_uid = uid_of(TRES)

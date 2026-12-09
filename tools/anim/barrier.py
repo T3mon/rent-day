@@ -13,6 +13,7 @@ the characters do, with the same near-black outline. Many short frames keep the 
 import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pngio import png
+from build import _uid
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'barrier')
 
@@ -264,16 +265,17 @@ LOOPS = {'hold', 'warn'}
 
 def write_frames(timings):
     """art/barrier.tres: one animation per strip, frame times in seconds, written the way build.py writes the
-    characters' (a new strip has no uid until Godot imports it; the path alone is enough)."""
+    characters'."""
     res, subs, entries = [], [], []
     for i, (name, (ms, size)) in enumerate(timings.items()):
-        res.append(f'[ext_resource type="Texture2D" path="res://art/barrier/{name}.png" id="t{i}"]')
+        uid = _uid(os.path.join(OUT, name + '.png.import'))  # shortcut: a new strip has none until Godot imports it, so run this again after
+        res.append(f'[ext_resource type="Texture2D"{f" uid=\"{uid}\"" if uid else ""} path="res://art/barrier/{name}.png" id="t{i}"]')
         fr = []
         for j, m in enumerate(ms):
             sid = f'a{i}_{j}'
             subs.append(f'[sub_resource type="AtlasTexture" id="{sid}"]\natlas = ExtResource("t{i}")\nregion = Rect2({j * size}, 0, {size}, {size})\n')
             fr.append(f'{{\n"duration": {m / 1000!r},\n"texture": SubResource("{sid}")\n}}')
-        entries.append(f'{{\n"frames": [{", ".join(fr)}],\n"loop": {"true" if name in LOOPS else "false"},\n"name": &"{name}",\n"speed": 1.0\n}}')
+        entries.append(f'{{\n"frames": [{", ".join(fr)}],\n"loop": {int(name in LOOPS)},\n"name": &"{name}",\n"speed": 1.0\n}}')
     path = os.path.join(OUT, '..', 'barrier.tres')
     old = open(path, encoding='utf-8').readline() if os.path.exists(path) else ''
     uid = old.split('uid="')[1].split('"')[0] if 'uid="' in old else None

@@ -4,11 +4,11 @@
 [ext_resource type="Texture2D" uid="uid://c0yjbj1dy83o8" path="res://weapons/katana.png" id="2_look"]
 [ext_resource type="Texture2D" uid="uid://dh4v6fao5q88q" path="res://weapons/katana_floor.png" id="3_floor"]
 [ext_resource type="Texture2D" uid="uid://d2dt22ceg46g3" path="res://weapons/katana_stuck.png" id="4_stuck"]
-[ext_resource type="SpriteFrames" path="res://weapons/katana_planted.tres" id="5_planted"]
+[ext_resource type="SpriteFrames" uid="uid://bhnkk2pynhmb0" path="res://weapons/katana_planted.tres" id="5_planted"]
 [ext_resource type="AudioStream" uid="uid://b3v067xwplx75" path="res://audio/melee/knife_hit.wav" id="hit"]
-[ext_resource type="AudioStream" path="res://audio/melee/katana_swing.tres" id="swing"]
-[ext_resource type="AudioStream" path="res://audio/melee/katana_throw_hit.wav" id="throw_hit"]
-[ext_resource type="AudioStream" path="res://audio/melee/katana_pickup.wav" id="pickup"]
+[ext_resource type="AudioStream" uid="uid://db7yr08yebt1r" path="res://audio/melee/katana_pickup.wav" id="pickup"]
+[ext_resource type="AudioStream" uid="uid://bqv4w50klntb2" path="res://audio/melee/katana_swing.tres" id="swing"]
+[ext_resource type="AudioStream" uid="uid://bwvfghcqbwobh" path="res://audio/melee/katana_throw_hit.wav" id="throw_hit"]
 
 [resource]
 script = ExtResource("1_script")

@@ -1,9 +1,9 @@
-[gd_resource type="AudioStreamRandomizer" format=3]
+[gd_resource type="AudioStreamRandomizer" format=3 uid="uid://bqv4w50klntb2"]
 
-[ext_resource type="AudioStream" path="res://audio/melee/katana_swing_1.wav" id="1"]
-[ext_resource type="AudioStream" path="res://audio/melee/katana_swing_2.wav" id="2"]
-[ext_resource type="AudioStream" path="res://audio/melee/katana_swing_3.wav" id="3"]
-[ext_resource type="AudioStream" path="res://audio/melee/katana_swing_4.wav" id="4"]
+[ext_resource type="AudioStream" uid="uid://c1t1rcltipiml" path="res://audio/melee/katana_swing_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://cef12wapfay65" path="res://audio/melee/katana_swing_2.wav" id="2"]
+[ext_resource type="AudioStream" uid="uid://b1ilqf3r1aks7" path="res://audio/melee/katana_swing_3.wav" id="3"]
+[ext_resource type="AudioStream" uid="uid://bb1abrfts0d2w" path="res://audio/melee/katana_swing_4.wav" id="4"]
 
 [resource]
 streams_count = 4

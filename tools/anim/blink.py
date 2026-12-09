@@ -9,9 +9,10 @@ Drawn pixel by pixel at native game resolution (1 picture pixel = 1 game pixel),
 around solid pixels, upper-left lighting, dithered fade edges, and a tight 3-colour palette (cyan, white,
 deep indigo/ink).
 """
-import math, os, random, re, sys
+import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pngio import png
+from build import _uid as uid_of  # a .tres: its own uid, not its first picture's
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'blink')
 TRES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'blink.tres')
@@ -197,12 +198,6 @@ def anim_trail():
     return frames, ms, TRAIL_SIZE
 
 
-def uid_of(path):
-    if not os.path.exists(path):
-        return None
-    text = open(path, encoding='utf-8').read()
-    m = re.search(r'uid="(uid://\w+)"', text)
-    return m and m.group(1)
 
 
 def save():
@@ -221,7 +216,7 @@ def save():
             sid = f'a{i}_{j}'
             subs.append(f'[sub_resource type="AtlasTexture" id="{sid}"]\natlas = ExtResource("t{i}")\nregion = Rect2({j * size}, 0, {size}, {size})\n')
             fr.append(f'{{\n"duration": {dur / 1000!r},\n"texture": SubResource("{sid}")\n}}')
-        entries.append(f'{{\n"frames": [{", ".join(fr)}],\n"loop": false,\n"name": &"{key}",\n"speed": 1.0\n}}')
+        entries.append(f'{{\n"frames": [{", ".join(fr)}],\n"loop": 0,\n"name": &"{key}",\n"speed": 1.0\n}}')
 
     tres_uid = uid_of(TRES)
     head = '[gd_resource type="SpriteFrames" format=3%s]' % (f' uid="{tres_uid}"' if tres_uid else '')
