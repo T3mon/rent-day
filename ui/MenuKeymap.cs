@@ -185,6 +185,9 @@ public partial class Menu
 	internal static string Describe(KeyAction action) =>
 		SkillTree.Nodes.FirstOrDefault(n => n.Id == action.Action)?.Text ?? action.Description;
 
+	// A skill switched off on the skill tree: its key does nothing, so the map shows it dimmed with OFF.
+	private static bool SkillOff(KeyAction action) => action != null && !SkillTree.Allows(action.Action);
+
 	private static KeyGroup GroupOf(string groupId) =>
 		KeyGroups.FirstOrDefault(g => g.Id == groupId) ?? KeyGroups[0];
 
@@ -342,6 +345,7 @@ public partial class Menu
 
 				bool rebindingThis = _keymapRebind == item.Action;
 				bool selected = _keymapAction == item.Action;
+				bool off = SkillOff(item);
 				Color rowBg = rebindingThis
 					? (now / 160 % 2 == 0 ? group.Accent with { A = 0.55f } : group.Accent with { A = 0.25f })
 					: selected
@@ -355,13 +359,15 @@ public partial class Menu
 				bool rebindingPrimary = rebindingThis && _keymapRebindSlot == 0;
 				string badge = rebindingPrimary ? "..." : CompactKeyName(item.Action);
 				const float badgeW = 24f;
-				Color badgeFill = rebindingPrimary ? Colors.White : selected ? group.Accent : accent with { A = dimmed ? 0.25f : 0.85f };
+				Color badgeFill = rebindingPrimary ? Colors.White : selected && !off ? group.Accent : accent with { A = dimmed || off ? 0.25f : 0.85f };
 				this.R(cx + 2, ry + 1, badgeW, 9, badgeFill);
 				this.Text(badge, cx + 2 + badgeW / 2f, ry + 8, SmallFont, 8, Ink, HorizontalAlignment.Center);
 
 				// Action label with comfortable breathing room from the right card border
-				Color labelColor = rebindingThis || selected ? Colors.White : dimmed ? Dim with { A = 0.45f } : Soft;
+				Color labelColor = rebindingThis || selected ? Colors.White : dimmed || off ? Dim with { A = 0.45f } : Soft;
 				this.Text(item.ShortLabel, cx + 28, ry + 8, SmallFont, 8, labelColor);
+				if (off)
+					this.Text("OFF", cx + cardW - 5, ry + 8, SmallFont, 8, Dim, HorizontalAlignment.Right);
 
 				_hits.Add((new Rect2(cx + 1, ry, cardW - 2, 12), KeymapHitAction + actionIndex, -1, -1));
 			}
@@ -409,6 +415,12 @@ public partial class Menu
 				fill = pulse ? Colors.White : (ownerGroup?.Accent ?? Cyan);
 				border = Colors.White;
 				text = Ink;
+			}
+			else if (ownerGroup != null && !filterDim && SkillOff(owner) && !matchesSelected && !hovered)
+			{
+				fill = ownerGroup.Accent with { A = 0.06f };
+				border = ownerGroup.Accent with { A = 0.35f };
+				text = KeyIdleText;
 			}
 			else if (ownerGroup != null && !filterDim)
 			{
@@ -486,6 +498,8 @@ public partial class Menu
 				DrawFooterSlot("1", CompactKeyName(active.Action, 0), KeymapHitSlot0, 0, grp.Accent, ref x);
 				x += 5f;
 				DrawFooterSlot("2", CompactKeyName(active.Action, 1), KeymapHitSlot1, 1, grp.Accent, ref x);
+				if (SkillOff(active))
+					this.Text("OFF", x + 8f, 207, SmallFont, 8, Dim); // short: the close hints share this line
 			}
 			this.Text(Describe(active), 8, 220, SmallFont, 8, Soft);
 		}
