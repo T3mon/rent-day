@@ -64,6 +64,7 @@ public partial class TestRunner : SceneTree
 		await AccessibilitySettingsWork();
 		await RainStaysOutdoors();
 		await SkillTreeSwitches();
+		await KeymapViewWorks();
 	}
 
 	private async Task Frames(int n)
@@ -971,6 +972,35 @@ public partial class TestRunner : SceneTree
 			level.Free();
 		}
 		main.Free();
+	}
+
+	private async Task KeymapViewWorks()
+	{
+		var problems = new List<string>();
+		// Verify modular KeyGroups + KeyActions cover WASD, combat, skills, and keymap itself
+		foreach (string required in new[] { "move_up", "move_down", "move_left", "move_right", "shoot", "grab", "dash", "blink", "decoy", "barrier", "slow_motion", "skill_wheel", "skill_tree", "keymap", "ui_cancel" })
+		{
+			if (!Menu.KeyActions.Any(a => a.Action == required))
+				problems.Add($"KeyActions missing {required}");
+			if (!InputMap.HasAction(required))
+				problems.Add($"InputMap missing {required}");
+		}
+		foreach (Menu.KeyAction action in Menu.KeyActions)
+		{
+			if (!Menu.KeyGroups.Any(g => g.Id == action.GroupId))
+				problems.Add($"KeyAction {action.Action} references unknown group {action.GroupId}");
+		}
+
+		// Verify opening Menu directly on StartOnKeymap renders cleanly without errors
+		var menu = GD.Load<PackedScene>(Menu.ScenePath).Instantiate<Menu>();
+		menu.Paused = true;
+		menu.StartOnKeymap = true;
+		Root.AddChild(menu);
+		CurrentScene = menu;
+		await Frames(3);
+		menu.Free();
+
+		Check("visual keymap covers all actions and opens cleanly", problems);
 	}
 
 	private static IEnumerable<string> Shaders(string folder)

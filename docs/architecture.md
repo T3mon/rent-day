@@ -207,8 +207,7 @@ Gameplay rules are in [mechanics/](mechanics/).
 - A new shader: its path in `Menu.Shaders` (`ui/MenuLoading.cs`) too, so the loading screen builds it up front (else it
   may stutter the first time it shows).
 - A new active skill: add an `ActiveSkill` entry in `Player.CreateDefaultSkills()` (or call `Player.RegisterSkill` at runtime), and `ui/SkillWheel.cs` displays and triggers it automatically. Add looping `138×60` gameplay preview strips in `art/previews/<id>_1.png` (`_2.png`, ...) via `tools/previews/record.gd` + `pack.py` so `ui/MenuSkills.cs` plays them automatically in the left preview monitor. Give it a node in `core/SkillTree.cs` with the same id, and start its `Try...` method with `if (!SkillTree.Has("<id>")) return false;`.
-- A new action (key): in Project Settings → Input Map, and a line in `Keys` in `ui/Menu.cs`, so it shows
-  on the controls page and can be changed.
+- A new action (key): in Project Settings → Input Map, and a single `KeyAction` entry in `Menu.KeyActions` (`ui/MenuKeymap.cs`), so it appears automatically in both the Settings → Controls tab and the color-coded Visual Keymap (`Ctrl`, Skill Tree, or Controls).
 - A new sound effect: an `AudioStreamPlayer2D` as usual; it lands on the Effects bus by itself.
 - A new setting: its normal value in `Settings.Values`, what it does in `Settings.Apply` (or read it where
   it matters), and a row in `Rows` in `ui/Menu.cs`.
