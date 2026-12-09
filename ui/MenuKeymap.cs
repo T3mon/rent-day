@@ -43,14 +43,14 @@ public partial class Menu
 		new("combat", "shoot", "SHOOT, SWING", "SHOOT", "Fire your gun or swing your melee weapon."),
 		new("combat", "grab", "GRAB, THROW", "GRAB", "Pick up a weapon on the floor, or throw yours."),
 		new("combat", "execute", "EXECUTE", "EXEC", "Finish off an enemy who's knocked down."),
-		new("combat", "shield", "HUMAN SHIELD", "HUMAN SHIELD", "Grab a stunned enemy to block incoming shots."),
+		new("combat", "shield", "HUMAN SHIELD", "HUMAN SHIELD", "Pick up a downed enemy and hold him in front of you as cover."),
 
-		// SKILLS
-		new("skills", "dash", "DASH", "DASH", "A quick burst you can't be hit in."),
-		new("skills", "blink", "BLINK", "BLINK", "Phase straight through interior walls to your aim."),
-		new("skills", "decoy", "DECOY", "DECOY", "Send out a copy that walks off and draws fire."),
-		new("skills", "barrier", "BARRIER", "BARRIER", "A shield that eats the next hit that lands."),
-		new("skills", "slow_motion", "SLOW MOTION", "SLOW MO", "Slows the whole game down while active."),
+		// SKILLS (descriptions read live from SkillTree so the two pages never drift apart)
+		new("skills", "dash", "DASH", "DASH", null),
+		new("skills", "blink", "BLINK", "BLINK", null),
+		new("skills", "decoy", "DECOY", "DECOY", null),
+		new("skills", "barrier", "BARRIER", "BARRIER", null),
+		new("skills", "slow_motion", "SLOW MOTION", "SLOW MO", null),
 		new("skills", "skill_wheel", "SKILL WHEEL", "SKILL WHEEL", "Opens a radial wheel to trigger any active skill."),
 
 		// GAME
@@ -180,6 +180,10 @@ public partial class Menu
 	// Returns every KeyAction belonging to a group (used by both drawing and tests to verify no action is ever dropped).
 	internal static KeyAction[] GroupActions(string groupId) =>
 		KeyActions.Where(a => a.GroupId == groupId).ToArray();
+
+	// Skills pull their description straight from SkillTree so the two pages can never drift apart.
+	internal static string Describe(KeyAction action) =>
+		SkillTree.Nodes.FirstOrDefault(n => n.Id == action.Action)?.Text ?? action.Description;
 
 	private static KeyGroup GroupOf(string groupId) =>
 		KeyGroups.FirstOrDefault(g => g.Id == groupId) ?? KeyGroups[0];
@@ -347,10 +351,11 @@ public partial class Menu
 				if (selected || rebindingThis)
 					this.R(cx + 1, ry, 2, 11, Colors.White);
 
-				// Mini color-coded keycap badge on the left of the row
-				string badge = rebindingThis ? "..." : CompactKeyName(item.Action);
+				// Mini color-coded keycap badge on the left of the row (only show "..." when rebinding slot 0)
+				bool rebindingPrimary = rebindingThis && _keymapRebindSlot == 0;
+				string badge = rebindingPrimary ? "..." : CompactKeyName(item.Action);
 				const float badgeW = 24f;
-				Color badgeFill = rebindingThis ? Colors.White : selected ? group.Accent : accent with { A = dimmed ? 0.25f : 0.85f };
+				Color badgeFill = rebindingPrimary ? Colors.White : selected ? group.Accent : accent with { A = dimmed ? 0.25f : 0.85f };
 				this.R(cx + 2, ry + 1, badgeW, 9, badgeFill);
 				this.Text(badge, cx + 2 + badgeW / 2f, ry + 8, SmallFont, 8, Ink, HorizontalAlignment.Center);
 
@@ -453,7 +458,7 @@ public partial class Menu
 			string slotTag = _keymapRebindSlot == 1 ? " (2ND KEY)" : "";
 			this.R(0, barY, W, H - barY, grp.Accent with { A = now / 200 % 2 == 0 ? 0.32f : 0.18f });
 			this.Text($"PRESS A KEY OR CLICK A KEYCAP FOR {target?.Label ?? _keymapRebind}{slotTag}", W / 2f, 207, SmallFont, 8, Colors.White, HorizontalAlignment.Center);
-			this.Text(target?.Description ?? "ESC CANCELS", W / 2f, 220, SmallFont, 8, Soft, HorizontalAlignment.Center);
+			this.Text(target != null ? Describe(target) : "ESC CANCELS", W / 2f, 220, SmallFont, 8, Soft, HorizontalAlignment.Center);
 			return;
 		}
 
@@ -482,7 +487,7 @@ public partial class Menu
 				x += 5f;
 				DrawFooterSlot("2", CompactKeyName(active.Action, 1), KeymapHitSlot1, 1, grp.Accent, ref x);
 			}
-			this.Text(active.Description, 8, 220, SmallFont, 8, Soft);
+			this.Text(Describe(active), 8, 220, SmallFont, 8, Soft);
 		}
 		else
 		{

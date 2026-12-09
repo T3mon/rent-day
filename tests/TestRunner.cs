@@ -1002,7 +1002,7 @@ public partial class TestRunner : SceneTree
 		{
 			if (!Menu.KeyGroups.Any(g => g.Id == action.GroupId))
 				problems.Add($"KeyAction {action.Action} references unknown group {action.GroupId}");
-			if (string.IsNullOrWhiteSpace(action.Description))
+			if (string.IsNullOrWhiteSpace(Menu.Describe(action)))
 				problems.Add($"KeyAction {action.Action} has no description");
 		}
 
