@@ -1,4 +1,3 @@
-using System;
 using Godot;
 using static RentDay.Style;
 
@@ -143,10 +142,15 @@ public partial class FloorClearBanner : Control
 			this.R(left, -1f, w, 2f, new Color(1f, 1f, 1f, flashA));
 		}
 
-		// Speed-lines drifting just outside the rails.
-		float drift = (t * 0.14f) % 44f;
-		this.R(-195f + drift, -halfH - 4f, 26f, 1f, new Color(Pink.R, Pink.G, Pink.B, 0.85f * open));
-		this.R(169f - drift, halfH + 3f, 26f, 1f, new Color(Cyan.R, Cyan.G, Cyan.B, 0.85f * open));
+		// Speed-lines drifting just outside the rails, clamped to the ribbon's current span.
+		if (w > 64f)
+		{
+			float drift = (t * 0.14f) % 44f;
+			float topX = Mathf.Clamp(-195f + drift, left, left + w - 26f);
+			float botX = Mathf.Clamp(169f - drift, left, left + w - 26f);
+			this.R(topX, -halfH - 4f, 26f, 1f, new Color(Pink.R, Pink.G, Pink.B, 0.85f * open));
+			this.R(botX, halfH + 3f, 26f, 1f, new Color(Cyan.R, Cyan.G, Cyan.B, 0.85f * open));
+		}
 
 		// Impact sparks shooting outward along the ribbon axis.
 		if (t < 580f)
