@@ -430,7 +430,7 @@ public partial class Menu : Control
 		{
 			if (HitAt(motion.Position) is { } hover)
 			{
-				if (_view != View.Skills || hover.Tab < 0) // on the SKILLS page a tab only changes on a click
+				if (hover.Index != PreviewHit && (_view != View.Skills || hover.Tab < 0)) // on the SKILLS page a tab only changes on a click
 					_sel = hover.Tab >= 0 ? -1 : hover.Index;
 				if (hover.Col >= 0)
 					_col = hover.Col;
@@ -450,6 +450,11 @@ public partial class Menu : Control
 			_sel = Math.Clamp(Math.Max(_sel, 0) + (button.ButtonIndex == MouseButton.WheelDown ? 1 : -1), 0, Count() - 1);
 		else if (button.ButtonIndex == MouseButton.Left && HitAt(button.Position) is { } hit)
 		{
+			if (hit.Index == PreviewHit && _view == View.Skills)
+			{
+				NextPreviewClip(Time.GetTicksMsec());
+				return;
+			}
 			if (hit.Tab >= 0 && _view == View.Skills)
 			{
 				SkillTabTo(hit.Tab);
