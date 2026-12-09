@@ -4,7 +4,6 @@
 [ext_resource type="PackedScene" path="res://props/door.tscn" id="door"]
 [ext_resource type="PackedScene" uid="uid://b7u5akb2lckk5" path="res://enemies/enemy.tscn" id="e_enemy"]
 [ext_resource type="TileSet" uid="uid://bjgk3il0xpp14" path="res://levels/floors4.tres" id="floors"]
-[ext_resource type="Script" path="res://effects/Rain.cs" id="rain"]
 [ext_resource type="PackedScene" uid="uid://bjyh0jmn83uuu" path="res://props/glass_partition.tscn" id="glass"]
 [ext_resource type="SpriteFrames" uid="uid://u6tef2csv2e" path="res://art/anim/enemy_b.tres" id="look_b"]
 [ext_resource type="SpriteFrames" uid="uid://caxniidqnw0hv" path="res://art/anim/enemy_c.tres" id="look_c"]
@@ -35,6 +34,7 @@
 [ext_resource type="PackedScene" path="res://props/trash_bins.tscn" id="p_trash_bins"]
 [ext_resource type="PackedScene" path="res://props/tv.tscn" id="p_tv"]
 [ext_resource type="PackedScene" path="res://props/window.tscn" id="p_window"]
+[ext_resource type="Script" uid="uid://duamxpij73d5y" path="res://effects/Rain.cs" id="rain"]
 [ext_resource type="PackedScene" path="res://props/stairs.tscn" id="stairs"]
 [ext_resource type="TileSet" uid="uid://cim5lnglo5lk3" path="res://levels/walls3.tres" id="walls"]
 [ext_resource type="Resource" uid="uid://cpxggc76wa3it" path="res://weapons/bat.tres" id="w_bat"]
@@ -129,14 +129,15 @@ position = Vector2(172, 420)
 rotation = 3.141593
 
 [node name="CoffeeTable" parent="Props" unique_id=1593477081 instance=ExtResource("p_coffee_table")]
-position = Vector2(172, 388)
+position = Vector2(172, 380)
+rotation = -1.5707964
 
 [node name="Armchair" parent="Props" unique_id=1413064613 instance=ExtResource("p_armchair")]
-position = Vector2(128, 384)
+position = Vector2(128, 376)
 rotation = -1.570796
 
 [node name="Armchair2" parent="Props" unique_id=978780128 instance=ExtResource("p_armchair")]
-position = Vector2(216, 384)
+position = Vector2(216, 376)
 rotation = 1.570796
 
 [node name="Plant4" parent="Props" unique_id=1618949587 instance=ExtResource("p_plant")]
@@ -364,7 +365,7 @@ Look = ExtResource("look_d")
 StartWeapon = ExtResource("w_uzi")
 
 [node name="Enemy5" parent="." unique_id=1990455528 instance=ExtResource("e_enemy")]
-position = Vector2(128, 384)
+position = Vector2(128, 376)
 Pose = 4
 
 [node name="Enemy6" parent="." unique_id=130646547 instance=ExtResource("e_enemy")]
