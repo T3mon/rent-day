@@ -171,7 +171,7 @@ public partial class Menu
 		_keymapSlot = 0;
 		_keymapHoverBoard = -1;
 		_keymapRebind = null;
-		_keymapAction = focusAction ?? KeyActions[0].Action;
+		_keymapAction = focusAction != null && Shown(ActionById(focusAction)) ? focusAction : KeyActions.First(Shown).Action;
 		Array.Clear(_keymapCardScroll, 0, _keymapCardScroll.Length);
 		EnsureSelectedCardRowVisible();
 		Go(View.Keymap);
@@ -185,8 +185,11 @@ public partial class Menu
 	internal static string Describe(KeyAction action) =>
 		SkillTree.Nodes.FirstOrDefault(n => n.Id == action.Action)?.Text ?? action.Description;
 
-	// A skill switched off on the skill tree: its key does nothing, so the map shows it dimmed with OFF.
-	private static bool SkillOff(KeyAction action) => action != null && !SkillTree.Allows(action.Action);
+	// Only what you can use right now: a skill switched off on the skill tree is left off the map (its key
+	// stays bound, and the Controls tab still lists it).
+	private static bool Shown(KeyAction action) => SkillTree.Allows(action.Action);
+
+	private static KeyAction[] ShownIn(string groupId) => GroupActions(groupId).Where(Shown).ToArray();
 
 	private static KeyGroup GroupOf(string groupId) =>
 		KeyGroups.FirstOrDefault(g => g.Id == groupId) ?? KeyGroups[0];
@@ -202,7 +205,7 @@ public partial class Menu
 	private static KeyAction OwnerOf(VisualKey vk)
 	{
 		InputEvent probe = Probe(vk);
-		foreach (KeyAction action in KeyActions)
+		foreach (KeyAction action in KeyActions.Where(Shown))
 		{
 			if (Settings.KeysOf(action.Action).Any(bound => Settings.Same(bound, probe)))
 				return action;
@@ -251,7 +254,7 @@ public partial class Menu
 		int g = Array.FindIndex(KeyGroups, grp => grp.Id == active.GroupId);
 		if (g < 0)
 			return;
-		KeyAction[] items = GroupActions(active.GroupId);
+		KeyAction[] items = ShownIn(active.GroupId);
 		int rowIdx = Array.FindIndex(items, a => a.Action == active.Action);
 		if (rowIdx < 0)
 			return;
@@ -328,7 +331,7 @@ public partial class Menu
 			var indices = new List<int>();
 			for (int i = 0; i < KeyActions.Length; i++)
 			{
-				if (KeyActions[i].GroupId == group.Id)
+				if (KeyActions[i].GroupId == group.Id && Shown(KeyActions[i]))
 					indices.Add(i);
 			}
 
@@ -345,7 +348,6 @@ public partial class Menu
 
 				bool rebindingThis = _keymapRebind == item.Action;
 				bool selected = _keymapAction == item.Action;
-				bool off = SkillOff(item);
 				Color rowBg = rebindingThis
 					? (now / 160 % 2 == 0 ? group.Accent with { A = 0.55f } : group.Accent with { A = 0.25f })
 					: selected
@@ -359,15 +361,13 @@ public partial class Menu
 				bool rebindingPrimary = rebindingThis && _keymapRebindSlot == 0;
 				string badge = rebindingPrimary ? "..." : CompactKeyName(item.Action);
 				const float badgeW = 24f;
-				Color badgeFill = rebindingPrimary ? Colors.White : selected && !off ? group.Accent : accent with { A = dimmed || off ? 0.25f : 0.85f };
+				Color badgeFill = rebindingPrimary ? Colors.White : selected ? group.Accent : accent with { A = dimmed ? 0.25f : 0.85f };
 				this.R(cx + 2, ry + 1, badgeW, 9, badgeFill);
 				this.Text(badge, cx + 2 + badgeW / 2f, ry + 8, SmallFont, 8, Ink, HorizontalAlignment.Center);
 
 				// Action label with comfortable breathing room from the right card border
-				Color labelColor = rebindingThis || selected ? Colors.White : dimmed || off ? Dim with { A = 0.45f } : Soft;
+				Color labelColor = rebindingThis || selected ? Colors.White : dimmed ? Dim with { A = 0.45f } : Soft;
 				this.Text(item.ShortLabel, cx + 28, ry + 8, SmallFont, 8, labelColor);
-				if (off)
-					this.Text("OFF", cx + cardW - 5, ry + 8, SmallFont, 8, Dim, HorizontalAlignment.Right);
 
 				_hits.Add((new Rect2(cx + 1, ry, cardW - 2, 12), KeymapHitAction + actionIndex, -1, -1));
 			}
@@ -415,12 +415,6 @@ public partial class Menu
 				fill = pulse ? Colors.White : (ownerGroup?.Accent ?? Cyan);
 				border = Colors.White;
 				text = Ink;
-			}
-			else if (ownerGroup != null && !filterDim && SkillOff(owner) && !matchesSelected && !hovered)
-			{
-				fill = ownerGroup.Accent with { A = 0.06f };
-				border = ownerGroup.Accent with { A = 0.35f };
-				text = KeyIdleText;
 			}
 			else if (ownerGroup != null && !filterDim)
 			{
@@ -498,8 +492,6 @@ public partial class Menu
 				DrawFooterSlot("1", CompactKeyName(active.Action, 0), KeymapHitSlot0, 0, grp.Accent, ref x);
 				x += 5f;
 				DrawFooterSlot("2", CompactKeyName(active.Action, 1), KeymapHitSlot1, 1, grp.Accent, ref x);
-				if (SkillOff(active))
-					this.Text("OFF", x + 8f, 207, SmallFont, 8, Dim); // short: the close hints share this line
 			}
 			this.Text(Describe(active), 8, 220, SmallFont, 8, Soft);
 		}
@@ -557,7 +549,7 @@ public partial class Menu
 		{
 			if (!_keymapCardRects[g].HasPoint(pos))
 				continue;
-			int maxScroll = Math.Max(0, GroupActions(KeyGroups[g].Id).Length - KeymapVisibleRows);
+			int maxScroll = Math.Max(0, ShownIn(KeyGroups[g].Id).Length - KeymapVisibleRows);
 			_keymapCardScroll[g] = Math.Clamp(_keymapCardScroll[g] + dir, 0, maxScroll);
 			return;
 		}
@@ -620,7 +612,7 @@ public partial class Menu
 			string groupId = KeyGroups[filter].Id;
 			if (ActionById(_keymapAction)?.GroupId != groupId)
 			{
-				KeyAction first = KeyActions.FirstOrDefault(a => a.GroupId == groupId);
+				KeyAction first = ShownIn(groupId).FirstOrDefault();
 				if (first != null)
 					_keymapAction = first.Action;
 			}
@@ -702,8 +694,8 @@ public partial class Menu
 		}
 
 		KeyAction[] visible = _keymapFilter >= 0
-			? GroupActions(KeyGroups[_keymapFilter].Id)
-			: KeyActions;
+			? ShownIn(KeyGroups[_keymapFilter].Id)
+			: KeyActions.Where(Shown).ToArray();
 		if (visible.Length == 0)
 			return false;
 		int idx = Array.FindIndex(visible, a => a.Action == _keymapAction);
