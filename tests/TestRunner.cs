@@ -807,6 +807,14 @@ public partial class TestRunner : SceneTree
 		{
 			if (!ResourceLoader.Exists(SkillTree.IconPath(node)))
 				problems.Add($"{node.Id} has no icon");
+			if (node.Built)
+			{
+				string preview = $"res://art/previews/{node.Id}_1.png";
+				if (!ResourceLoader.Exists(preview))
+					problems.Add($"{node.Id} has no gameplay preview strip ({preview})");
+				else if (GD.Load<Texture2D>(preview) is not { } tex || tex.GetHeight() != 60 || tex.GetWidth() < 138 || tex.GetWidth() % 138 != 0)
+					problems.Add($"{node.Id} preview strip has unexpected dimensions");
+			}
 		}
 		SkillTree.UseDefaultsForTests();
 		SkillTree.Toggle("quick_dash");

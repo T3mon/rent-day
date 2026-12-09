@@ -20,6 +20,7 @@ public partial class Menu
 	private static readonly Color PanelFill = new(0.04f, 0.02f, 0.08f);
 	private const float Badge = 32, IconSize = 28, ColStep = 58, FirstCol = 80, LaneOffset = 18;
 	private const float RowHeight = 40, ForkHeight = 76;
+	private const int PreviewWidth = 138, PreviewHeight = 60, PreviewFrameMs = 80, PreviewSlowFrameMs = 175, PreviewGapMs = 180;
 	private static readonly string[] SkillTabs = { "ACTIVES", "PASSIVES" };
 	private static readonly Rect2 TreeArea = new(156, 28, 236, 180);
 
@@ -32,6 +33,51 @@ public partial class Menu
 	private bool _showPicked = true; // after an arrow key: scroll the picked badge into view (not after the wheel)
 	private ulong _deniedUntil; // Enter on a locked badge: its NEEDS line lights up for a moment
 	private readonly Dictionary<string, Texture2D> _icons = new();
+	private readonly Dictionary<string, Texture2D[]> _previews = new();
+	private string _previewId;
+	private int _previewClip;
+	private bool _previewSlow;
+	private ulong _previewClipStart;
+
+	private Texture2D[] Previews(string id)
+	{
+		if (!_previews.TryGetValue(id, out Texture2D[] clips))
+		{
+			var found = new List<Texture2D>();
+			for (int number = 1; ; number++)
+			{
+				string path = $"res://art/previews/{id}_{number}.png";
+				if (!ResourceLoader.Exists(path))
+					break;
+				if (GD.Load<Texture2D>(path) is { } strip && strip.GetWidth() >= PreviewWidth)
+					found.Add(strip);
+			}
+			_previews[id] = clips = found.ToArray();
+		}
+		return clips;
+	}
+
+	private void NextPreviewClip(ulong now)
+	{
+		Texture2D[] clips = Previews(Picked.Id);
+		if (clips.Length == 0)
+			return;
+		AdvancePreview(clips.Length, now);
+	}
+
+	private void AdvancePreview(int clipCount, ulong now)
+	{
+		if (_previewClip + 1 < clipCount)
+		{
+			_previewClip++;
+		}
+		else
+		{
+			_previewClip = 0;
+			_previewSlow = !_previewSlow; // normal speed pass, then slow-motion replay pass
+		}
+		_previewClipStart = now;
+	}
 
 	private Texture2D Icon(string id)
 	{
@@ -208,23 +254,26 @@ public partial class Menu
 		on.R(x + 3, y + 5, 1, 2, Ink);
 	}
 
-	// The panel on the left: the picked node big, then what it is, what it does, and what Enter does.
+	// The panel on the left: live looping gameplay preview (or icon fallback for unbuilt nodes),
+	// then what it is, what it does, and what Enter does.
 	private void DrawDetails(SkillTree.Node node, ulong now)
 	{
 		const float left = 8, width = 140;
-		this.R(left, 28, width, 62, PanelFill);
-		this.Outline(left, 28, width, 62, Track);
-		if (Icon(node.Id) is { } icon) // a moving preview goes here later
-			DrawTextureRect(icon, new Rect2(left + width / 2f - 28, 31, 56, 56), false);
+		DrawPreview(node, left, width, now);
 
 		this.Osd(node.Name, left, 104, Colors.White);
-		string kind = node.Kind switch
+		if (node.Kind == SkillTree.Kind.Skill)
 		{
-			SkillTree.Kind.Skill => $"SKILL   KEY  {KeyName(node.Id, 0)}",
-			SkillTree.Kind.Upgrade => $"UPGRADE OF {SkillTree.RowNames[node.Row]}",
-			_ => "PASSIVE   ALWAYS WORKING",
-		};
-		this.Text(kind, left, 114, SmallFont, 8, Dim);
+			float labelX = left + this.Text("SKILL", left, 115, SmallFont, 8, Dim) + 8f;
+			DrawSkillKeycap(KeyName(node.Id, 0), labelX, 107f);
+		}
+		else
+		{
+			string kind = node.Kind == SkillTree.Kind.Upgrade
+				? $"UPGRADE OF {SkillTree.RowNames[node.Row]}"
+				: "PASSIVE   ALWAYS WORKING";
+			this.Text(kind, left, 114, SmallFont, 8, Dim);
+		}
 		float y = 128;
 		if (SkillTree.Twin(node) is { } twin)
 		{
@@ -249,6 +298,96 @@ public partial class Menu
 			: SkillTree.Twin(node) is { } other && SkillTree.Has(other.Id) ? $"ENTER  SWAP FOR {other.Name}"
 			: "ENTER  TURN ON";
 		this.Text(action, left, 214, SmallFont, 8, !lit && missing.Length > 0 ? (denied ? Pink : Dim) : Colors.White);
+	}
+
+	// Looping 138x60 native-pixel gameplay preview monitor (auto-cycles through art/previews/<id>_*.png).
+	// Clicking the monitor skips straight to the next clip; unbuilt nodes without strips fall back to their icon.
+	private void DrawPreview(SkillTree.Node node, float left, float width, ulong now)
+	{
+		this.R(left, 28, width, 62, PanelFill);
+		Texture2D[] clips = Previews(node.Id);
+		if (clips.Length == 0)
+		{
+			this.Outline(left, 28, width, 62, Track);
+			if (Icon(node.Id) is { } icon)
+				DrawTextureRect(icon, new Rect2(left + width / 2f - 28, 31, 56, 56), false);
+			return;
+		}
+
+		if (_previewId != node.Id)
+		{
+			_previewId = node.Id;
+			_previewClip = 0;
+			_previewSlow = false;
+			_previewClipStart = now;
+		}
+		_previewClip %= clips.Length;
+
+		Texture2D strip = clips[_previewClip];
+		int frameCount = Math.Max(1, strip.GetWidth() / PreviewWidth);
+		int frameMs = _previewSlow ? PreviewSlowFrameMs : PreviewFrameMs;
+		ulong clipMs = (ulong)(frameCount * frameMs);
+		ulong elapsed = now >= _previewClipStart ? now - _previewClipStart : 0;
+		if (elapsed >= clipMs + PreviewGapMs)
+		{
+			AdvancePreview(clips.Length, now);
+			strip = clips[_previewClip];
+			frameCount = Math.Max(1, strip.GetWidth() / PreviewWidth);
+			frameMs = _previewSlow ? PreviewSlowFrameMs : PreviewFrameMs;
+			clipMs = (ulong)(frameCount * frameMs);
+			elapsed = 0;
+		}
+
+		if (elapsed < clipMs)
+		{
+			int frame = Math.Min(frameCount - 1, (int)(elapsed / (ulong)frameMs));
+			DrawTextureRectRegion(
+				strip,
+				new Rect2(left + 1, 29, PreviewWidth, PreviewHeight),
+				new Rect2(frame * PreviewWidth, 0, PreviewWidth, PreviewHeight));
+		}
+		else if (Settings.Flashes)
+		{
+			// Brief VCR tape cut between clips.
+			float barY = 34 + (now / 25 % 50);
+			this.R(left + 1, barY, PreviewWidth, 1, Soft with { A = 0.25f });
+		}
+
+		// Slow-motion replay indicator in the top-left corner of the monitor during the 0.5x pass.
+		if (_previewSlow)
+		{
+			const string tag = "0.5X";
+			float tagW = Style.Width(tag, SmallFont, 8) + 6f;
+			this.R(left + 3, 31, tagW, 9, Ink with { A = 0.82f });
+			this.Text(tag, left + 3 + tagW / 2f, 38, SmallFont, 8, Cyan, HorizontalAlignment.Center);
+		}
+
+		// Subtle VCR clip pips in the bottom-right corner; clicking the monitor advances to the next clip/pass.
+		if (clips.Length > 1)
+		{
+			float pipSpan = clips.Length * 5 + 3;
+			float pipLeft = left + width - 3 - pipSpan;
+			float pipTop = 28 + 62 - 9;
+			this.R(pipLeft, pipTop, pipSpan, 6, Ink with { A = 0.78f });
+			for (int i = 0; i < clips.Length; i++)
+				this.R(pipLeft + 2 + i * 5, pipTop + 2, 3, 2, i == _previewClip ? (_previewSlow ? Magenta : Cyan) : Dim);
+		}
+		_hits.Add((new Rect2(left, 28, width, 62), -2, -1, -1));
+
+		this.Outline(left, 28, width, 62, node.Built ? Cyan with { A = 0.7f } : Track);
+	}
+
+	// Crisp physical keycap badge for a skill's bound key (e.g. [ ALT ], [ SPACE ], [ Q ]) so it stands out at a glance.
+	private void DrawSkillKeycap(string key, float x, float top)
+	{
+		if (string.IsNullOrEmpty(key))
+			return;
+		float keyW = Mathf.Max(14f, Style.Width(key, SmallFont, 8) + 8f);
+		float keyH = 11f;
+		this.R(x + 1, top + 1, keyW, keyH, Ink);
+		this.R(x, top, keyW, keyH, Colors.White);
+		this.R(x, top + keyH - 1, keyW, 1, Soft); // subtle bottom bevel so it reads like a physical keycap
+		this.Text(key, x + keyW / 2f, top + 8f, SmallFont, 8, Ink, HorizontalAlignment.Center);
 	}
 
 	private static IEnumerable<string> Wrap(string text, float width)
