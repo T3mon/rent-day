@@ -79,7 +79,7 @@ public partial class Player : Character
 	[Export] public float DashCooldown = 5f;    // seconds before the next one
 
 	public float DashWait { get; private set; } // seconds until you can dash again; 0 = ready
-	public override bool Dodging => _dashLeft > 0f || _blinkLeft > 0f;
+	public override bool Dodging => _dashLeft > 0f || _blinkLeft > 0f || Teleporting == TeleportStage.Travelling;
 
 	// Blink ("blink", C): vanishes for a split second and reappears in a straight line toward the cursor,
 	// phasing through walls and furniture. Lands at the furthest clear spot up to BlinkDistance.
@@ -121,6 +121,25 @@ public partial class Player : Character
 	public float PingLeft { get; private set; }    // seconds left active; > 0 = arrows are showing
 	public float PingWait { get; private set; }    // seconds until ready again; 0 = ready
 	public bool PingUp => PingLeft > 0f;
+
+	// Teleport ("teleport", T): the camera pulls out over the whole floor while a shadow pool gathers under you; click
+	// any open spot to sink into the pool and rise out there. You stand still, and can be shot, the whole time you
+	// pick, sink and rise: only the moment between the two pools is safe. Right-click or T again while picking
+	// cancels, for free. Effects: Teleport (art/teleport.tres, tools/anim/teleport.py).
+	[Export] public float TeleportCooldown = 20f;   // seconds before you can teleport again
+	[Export] public float TeleportPickTime = 6f;    // seconds to pick a spot before it gives up (no cooldown then)
+	[Export] public float TeleportSinkTime = 0.45f; // seconds sinking into the pool, still hittable
+	[Export] public float TeleportTravelTime = 0.3f; // seconds gone, untouchable, while the camera flies over
+	[Export] public float TeleportRiseTime = 1f;    // seconds coming up out of the new pool, hittable, no acting: the enemies' window
+	[Export] public float TeleportBurstTime = 0.3f; // the last of those: the burst as you come out whole
+	[Export] public float TeleportNoise = 200f;     // the new pool is loud: enemies this near come to look (Noise)
+	[Export] public float MapZoom = 0.5f;           // the map view: half size, so every art pixel stays whole on screen
+
+	public enum TeleportStage { None, Picking, Sinking, Travelling, Rising }
+	public TeleportStage Teleporting { get; private set; }
+	public bool TeleportBusy => Teleporting != TeleportStage.None;
+	public float TeleportWait { get; private set; } // seconds until ready again; 0 = ready
+	public Vector2? TeleportSpot { get; private set; } // while picking: the spot under the cursor, null if you can't go there
 
 	private List<ActiveSkill> _activeSkills;
 
@@ -170,6 +189,12 @@ public partial class Player : Character
 			Cooldown: () => PingCooldown,
 			Trigger: () => TryPing(),
 			IsActive: () => PingUp),
+		new("teleport", "TELEPORT", "teleport", "res://art/icons/teleport.png",
+			IsReady: () => TeleportWait <= 0f && !TeleportBusy && !Dodging && _shield == null,
+			Wait: () => TeleportWait,
+			Cooldown: () => TeleportCooldown,
+			Trigger: () => TryTeleport(),
+			IsActive: () => TeleportBusy),
 	];
 
 	private const float ShieldAhead = 12f;     // how far in front of you he's held
@@ -182,6 +207,10 @@ public partial class Player : Character
 	private static readonly AudioStream BlinkSound = GD.Load<AudioStream>("res://audio/blink.wav");            // phase blink sweep
 	private static readonly AudioStream DecoyCastSound = GD.Load<AudioStream>("res://audio/decoy_cast.wav");   // holo projection sweep
 	private static readonly AudioStream PingSound = GD.Load<AudioStream>("res://audio/ping.wav");              // brief enemy sonar pulse
+	private static readonly AudioStream TeleportOpenSound = GD.Load<AudioStream>("res://audio/teleport_open.wav"); // a portal swelling open
+	private static readonly AudioStream TeleportRiseSound = GD.Load<AudioStream>("res://audio/teleport_rise.wav"); // the same portal, swelling into the burst
+	private const float RiseSoundPeak = 0.33f; // seconds into teleport_rise.wav where it peaks: lands on the burst
+	private static readonly Shader FormShader = GD.Load<Shader>("res://effects/teleport.gdshader"); // forming pixel by pixel
 
 	private Camera2D _camera;
 	private AudioStreamPlayer2D _blowSound, _finalBlowSound, _grabSound, _struggleSound, _bodyFallSound;
@@ -220,6 +249,16 @@ public partial class Player : Character
 	private Vector2 _blinkTarget;
 	private float _blinkAngle;
 	private Rect2 _floorBounds; // level bounds set by SetCameraLimits, so Blink never leaves the map
+	private float _teleportLeft; // seconds left in the current teleport stage
+	private Vector2 _teleportTo;
+	private Teleport _pool, _wisps, _marker;
+	private AudioStreamPlayer2D _teleportSound;
+	private ShaderMaterial _form;   // on his body and gun while he sinks and forms
+	private bool _burst;            // the rise's burst has happened
+	private Tween _zoom;
+	private const float CameraGlide = 8f; // the camera's usual smoothing (player.tscn)
+	private Vector2I _spotCell = new(int.MinValue, 0); // the cursor's 4 px square last checked, and the answer
+	private bool _spotOpen;
 
 	public override void _Ready()
 	{
@@ -245,6 +284,8 @@ public partial class Player : Character
 		AddChild(_decoySound);
 		_pingSound = new AudioStreamPlayer2D { Stream = PingSound };
 		AddChild(_pingSound);
+		_teleportSound = new AudioStreamPlayer2D();
+		AddChild(_teleportSound);
 		Died += () => DropShield(Visual.Transform.X); // shot from behind: he goes down with you
 		Died += () =>
 		{
@@ -255,6 +296,9 @@ public partial class Player : Character
 			_barrierVisual.SetActive(0f);
 			EndSlowMotion();
 			LiftOverSlowLook(); // back down: your body lies with the others
+			EndTeleport(closePool: true);
+			_zoom?.Kill();
+			_camera.Zoom = Vector2.One; // the death screen closes in on you at the usual size
 		};
 	}
 
@@ -300,6 +344,13 @@ public partial class Player : Character
 		DashWait = Mathf.Max(DashWait - dt, 0f);
 		DecoyWait = Mathf.Max(DecoyWait - dt, 0f);
 		UpdateBlink(dt);
+		bool teleporting = TeleportBusy; // ended this tick (cancelled with T): not reopened by the same press below
+		UpdateTeleport(dt);
+		if (teleporting || TeleportBusy)
+		{
+			Velocity = Vector2.Zero;
+			return; // standing in the pool (or gone): no moving, shooting or grabbing
+		}
 		if (Blinking)
 		{
 			Velocity = Vector2.Zero;
@@ -338,6 +389,9 @@ public partial class Player : Character
 
 		if (Input.IsActionJustPressed("barrier"))
 			TryBarrier();
+
+		if (Input.IsActionJustPressed("teleport") && TryTeleport())
+			return;
 
 		if (Input.IsActionJustPressed("dash"))
 			TryDash(direction);
@@ -581,6 +635,219 @@ public partial class Player : Character
 				return candidate;
 		}
 		return null;
+	}
+
+	// Opens the map and starts the pool under you. Used by T and the skill wheel; from the wheel while picking, cancels.
+	public bool TryTeleport()
+	{
+		if (!SkillTree.Has("teleport"))
+			return false;
+		if (Teleporting == TeleportStage.Picking)
+		{
+			EndTeleport(closePool: true);
+			return false;
+		}
+		if (IsDead || TeleportBusy || TeleportWait > 0f || Dodging || _shield != null || _victim != null)
+			return false;
+		Teleporting = TeleportStage.Picking;
+		_teleportLeft = TeleportPickTime;
+		_spotCell = new Vector2I(int.MinValue, 0);
+		Velocity = Vector2.Zero;
+		ResetSwing();
+		_pool = Teleport.Spawn(this, GlobalPosition, "pool_open", Teleport.Under, then: "pool");
+		_wisps = Teleport.Spawn(this, GlobalPosition, "wisps", Teleport.Over);
+		_marker = Teleport.Spawn(this, GetGlobalMousePosition(), "marker", Teleport.Top);
+		ZoomTo(MapZoom, 0.3f);
+		PlayTeleportSound(TeleportOpenSound);
+		Act(BarrierPose);
+		ShakeCamera.Shake(0.3f);
+		return true;
+	}
+
+	// Picking, sinking, gone, rising: one stage after the other, and the cooldown once it's over.
+	private void UpdateTeleport(float dt)
+	{
+		if (!TeleportBusy)
+		{
+			TeleportWait = Mathf.Max(TeleportWait - dt, 0f);
+			return;
+		}
+		_teleportLeft -= dt;
+		switch (Teleporting)
+		{
+			case TeleportStage.Picking:
+				FrameMap();
+				Vector2 cursor = GetGlobalMousePosition().Round();
+				TeleportSpot = OpenSpot(cursor);
+				_marker.GlobalPosition = cursor;
+				_marker.Loop(TeleportSpot.HasValue ? "marker" : "marker_bad");
+				if (_teleportLeft <= 0f || Input.IsActionJustPressed("grab") || Input.IsActionJustPressed("teleport"))
+					EndTeleport(closePool: true);
+				else if (Input.IsActionJustPressed("shoot"))
+					PickTeleportSpot(cursor);
+				break;
+			case TeleportStage.Sinking:
+				Form(1f - Mathf.Clamp(1f - _teleportLeft / TeleportSinkTime, 0f, 1f)); // the forming, backwards
+				if (_teleportLeft <= 0f)
+					Travel();
+				break;
+			case TeleportStage.Travelling:
+				if (_teleportLeft <= 0f)
+					Rise();
+				break;
+			case TeleportStage.Rising:
+				if (_teleportSound.Stream != TeleportRiseSound && _teleportLeft <= TeleportBurstTime + RiseSoundPeak)
+					PlayTeleportSound(TeleportRiseSound); // swells up into the burst
+				if (_teleportLeft > TeleportBurstTime)
+				{
+					Form(1f - (_teleportLeft - TeleportBurstTime) / (TeleportRiseTime - TeleportBurstTime));
+					break;
+				}
+				if (!_burst)
+					Burst();
+				if (_teleportLeft <= 0f)
+				{
+					EndTeleport(closePool: true);
+					TeleportWait = DevSettings.Current.NoCooldowns ? 0f : TeleportCooldown;
+				}
+				break;
+		}
+	}
+
+	// The click while picking (and the tests): sinks toward `spot` if you can go there.
+	internal bool PickTeleportSpot(Vector2 spot)
+	{
+		if (Teleporting != TeleportStage.Picking || OpenSpot(spot) is not Vector2 open)
+			return false;
+		Sink(open);
+		return true;
+	}
+
+	private void Sink(Vector2 spot)
+	{
+		Teleporting = TeleportStage.Sinking;
+		_teleportLeft = TeleportSinkTime;
+		_teleportTo = spot;
+		TeleportSpot = null;
+		_marker.QueueFree();
+		_marker = null;
+		_wisps.QueueFree();
+		_wisps = null;
+		Teleport.Spawn(this, GlobalPosition, "sink", Teleport.Over);
+		_legsPicture.Visible = false;
+		_camera.Position = Vector2.Zero; // dive back in on yourself to watch it
+		ZoomTo(1f, 0.25f);
+	}
+
+	private void Travel()
+	{
+		Teleporting = TeleportStage.Travelling;
+		_teleportLeft = TeleportTravelTime;
+		_pool.Finish("pool_close");
+		_pool = null;
+		for (int step = 1; step <= 4; step++)
+			Teleport.Spawn(this, GlobalPosition.Lerp(_teleportTo, step / 5f), "puff", Teleport.Over);
+		Visual.Visible = false;
+		GlobalPosition = _teleportTo;
+		_camera.PositionSmoothingSpeed = CameraGlide * 2.5f; // its smoothing flies it over to the spot, quicker than usual
+	}
+
+	private void Rise()
+	{
+		Teleporting = TeleportStage.Rising;
+		_teleportLeft = TeleportRiseTime;
+		_pool = Teleport.Spawn(this, GlobalPosition, "pool_open", Teleport.Under, then: "pool");
+		Teleport.Spawn(this, GlobalPosition, "gather", Teleport.Over);
+		_burst = false;
+		Form(0f);
+		Visual.Visible = true;
+		Noise.Make(this, GlobalPosition, TeleportNoise);
+		ShakeCamera.Shake(0.4f);
+	}
+
+	// Out whole: the column bursts, the ring rolls out.
+	private void Burst()
+	{
+		_burst = true;
+		Form(null);
+		Teleport.Spawn(this, GlobalPosition, "burst", Teleport.Over);
+		Act(BlinkPose);
+		ShakeCamera.Shake(1f);
+		HitStop.Freeze(this, 0.04f);
+	}
+
+	// Back to normal: cancelled, done, or dead.
+	private void EndTeleport(bool closePool)
+	{
+		if (!TeleportBusy)
+			return;
+		if (Teleporting == TeleportStage.Picking)
+			ZoomTo(1f, 0.25f);
+		_camera.PositionSmoothingSpeed = CameraGlide;
+		Teleporting = TeleportStage.None;
+		TeleportSpot = null;
+		_marker?.QueueFree();
+		_wisps?.QueueFree();
+		if (closePool)
+			_pool?.Finish("pool_close");
+		_marker = _wisps = _pool = null;
+		Form(null);
+		Visual.Visible = true;
+		_legsPicture.Visible = true;
+	}
+
+	// How far he's formed out of the pool, 0 nothing to 1 whole, in 12 steps like frames (effects/teleport.gdshader);
+	// null takes the look off.
+	private void Form(float? formed)
+	{
+		CanvasItem body = GetNode<CanvasItem>("Visual/Alive/Sprite"), gun = Gun.GetNode<CanvasItem>("Look");
+		if (formed is not float amount)
+		{
+			body.Material = gun.Material = null;
+			return;
+		}
+		_form ??= new ShaderMaterial { Shader = FormShader };
+		_form.SetShaderParameter("formed", Mathf.Floor(Mathf.Clamp(amount, 0f, 1f) * 12f) / 12f);
+		body.Material = gun.Material = _form;
+	}
+
+	private void PlayTeleportSound(AudioStream sound)
+	{
+		_teleportSound.Stream = sound;
+		_teleportSound.PitchScale = (float)GD.RandRange(0.97, 1.03);
+		_teleportSound.Play();
+	}
+
+	private void ZoomTo(float zoom, float seconds)
+	{
+		_zoom?.Kill();
+		_zoom = CreateTween();
+		_zoom.TweenProperty(_camera, "zoom", Vector2.One * zoom, seconds).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+	}
+
+	// The map view: the floor in the middle, and if it doesn't fit, the camera leans toward the cursor's side of the screen.
+	private void FrameMap()
+	{
+		Vector2 screen = GetViewportRect().Size;
+		Rect2 floor = _floorBounds.Size != Vector2.Zero ? _floorBounds : new Rect2(GlobalPosition, Vector2.Zero);
+		Vector2 toEdge = ((GetViewport().GetMousePosition() - screen / 2) / (screen / 2)).Clamp(-Vector2.One, Vector2.One);
+		Vector2 slack = ((floor.Size - screen / _camera.Zoom) / 2).Max(Vector2.Zero);
+		_camera.Position = floor.GetCenter() + toEdge * slack - GlobalPosition;
+	}
+
+	// `at` if you can stand there and walk there from here (same building, not in a wall or furniture), else null.
+	// The answer is kept per 4 px square, so the path check runs only when the cursor moves on.
+	private Vector2? OpenSpot(Vector2 at)
+	{
+		var cell = (Vector2I)(at / 4f).Floor();
+		if (cell != _spotCell)
+		{
+			_spotCell = cell;
+			_spotOpen = (_floorBounds.Size == Vector2.Zero || _floorBounds.HasPoint(at))
+				&& !LevelGrid.Wedged(at, Layers.World | Layers.Furniture)
+				&& LevelGrid.Reachable(GlobalPosition, at);
+		}
+		return _spotOpen ? at : null;
 	}
 
 	// Counts down the active barrier window, its post-pop grace, and its recharge cooldown.

@@ -16,7 +16,7 @@ var _clips := [
 	"decoy_1", "decoy_2", "decoy_3",
 	"slow_motion_1", "slow_motion_2",
 	"door_kill_1", "lethal_fists_1",
-	"last_one_1", "last_one_2", "ping_1", "ping_2",
+	"last_one_1", "last_one_2", "ping_1", "ping_2", "teleport_1",
 ]
 var _clip_index := -1
 var _tick := 0
@@ -46,7 +46,7 @@ func _initialize() -> void:
 	_start_next_clip()
 
 func _release_all() -> void:
-	for act in ["move_left", "move_right", "move_up", "move_down", "dash", "barrier", "blink", "decoy", "ping", "slow_motion", "shoot"]:
+	for act in ["move_left", "move_right", "move_up", "move_down", "dash", "barrier", "blink", "decoy", "ping", "teleport", "slow_motion", "shoot"]:
 		if Input.is_action_pressed(act):
 			Input.action_release(act)
 
@@ -216,6 +216,13 @@ func _setup_stage(clip: String) -> void:
 			_spawn_enemy(Vector2(720.0, 390.0), 180.0)
 			_spawn_enemy(Vector2(720.0, 480.0), 180.0)
 
+		"teleport_1":
+			# The map pulls out, the cursor picks a spot across the lobby, he sinks into a shadow pool and rises out there
+			get_root().get_node("Settings").call("EnablePreviewPassive", "teleport")
+			_cam_target = Vector2(432.0, 390.0)
+			_player.global_position = Vector2(384.0, 392.0)
+			_warp_zoomed(Vector2(400.0, 384.0))
+
 	_cam_offset = _cam_target - _player.global_position if _player else Vector2.ZERO
 	if _cam:
 		_cam.global_position = _cam_target
@@ -246,6 +253,12 @@ func _fire_enemy_bullet(from: Vector2, dir: Vector2, speed: float = 520.0) -> vo
 func _warp_world(world_pos: Vector2) -> void:
 	var vp: Vector2 = Vector2(root.size)
 	var hud_pos := Vector2(200.0, 112.5) + (world_pos - _cam_target)
+	Input.warp_mouse(Vector2(hud_pos.x * vp.x / 400.0, hud_pos.y * vp.y / 225.0))
+
+# Like _warp_world, through the camera's zoom (the teleport's map view).
+func _warp_zoomed(world_pos: Vector2) -> void:
+	var vp: Vector2 = Vector2(root.size)
+	var hud_pos := Vector2(200.0, 112.5) + (world_pos - _cam_target) * (_cam.zoom if _cam else Vector2.ONE)
 	Input.warp_mouse(Vector2(hud_pos.x * vp.x / 400.0, hud_pos.y * vp.y / 225.0))
 
 func _capture_frame(clip: String) -> void:
@@ -459,6 +472,18 @@ func _process(_delta: float) -> bool:
 				Input.action_press("ping")
 			elif t == 10:
 				Input.action_release("ping")
+		"teleport_1":
+			total_ticks = 170
+			if t < 52:
+				_warp_zoomed(Vector2(400.0, 384.0).lerp(Vector2(484.0, 384.0), clamp((t - 16) / 28.0, 0.0, 1.0)))
+			if t == 8:
+				Input.action_press("teleport")
+			elif t == 10:
+				Input.action_release("teleport")
+			elif t == 50:
+				Input.action_press("shoot")
+			elif t == 52:
+				Input.action_release("shoot")
 
 	if t % FRAME_STEP == 0:
 		_capture_frame(clip)

@@ -56,6 +56,10 @@ public partial class Main : Node2D
 	private Control _ping;
 	private float _pingGlow; // seconds the ping tile stays up, fully lit, after it recharges
 	private static readonly Texture2D PingIcon = GD.Load<Texture2D>("res://art/icons/ping.png"); // 14 px
+	private Control _teleport;
+	private float _teleportGlow; // seconds the teleport tile stays up, fully lit, after it recharges
+	private static readonly Texture2D TeleportIcon = GD.Load<Texture2D>("res://art/icons/teleport.png"); // 14 px
+	private ColorRect _mapLook; // the violet wash over the floor while you pick a teleport spot
 	private EnemyTracker _enemyTracker;
 	private SkillWheel _skillWheel;
 	private Control _soundAlert;
@@ -116,6 +120,13 @@ public partial class Main : Node2D
 		_ping = new Control { Name = "Ping", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
 		_ping.Draw += DrawPing;
 		GetNode("HUD").AddChild(_ping);
+		_teleport = new Control { Name = "Teleport", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_teleport.Draw += DrawTeleport;
+		GetNode("HUD").AddChild(_teleport);
+		_mapLook = new ColorRect { Name = "MapLook", Color = new Color(0.16f, 0.04f, 0.26f, 0.42f), Modulate = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_mapLook.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		GetNode("HUD").AddChild(_mapLook);
+		GetNode("HUD").MoveChild(_mapLook, 0); // under everything else on the HUD
 		_battery = new Control { Name = "SlowMeter", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
 		_battery.Draw += DrawBattery;
 		GetNode("HUD").AddChild(_battery);
@@ -417,6 +428,14 @@ public partial class Main : Node2D
 		if (_ping.Visible)
 			_ping.QueueRedraw();
 
+		bool teleportBusy = !_player.IsDead && (_player.TeleportBusy || _player.TeleportWait > 0f);
+		_teleportGlow = teleportBusy ? 0.3f : _player.IsDead ? 0f : Mathf.Max(_teleportGlow - dt, 0f);
+		_teleport.Visible = teleportBusy || _teleportGlow > 0f;
+		if (_teleport.Visible)
+			_teleport.QueueRedraw();
+		bool picking = !_player.IsDead && _player.Teleporting == Player.TeleportStage.Picking;
+		_mapLook.Modulate = new Color(1, 1, 1, Mathf.MoveToward(_mapLook.Modulate.A, picking ? 1f : 0f, dt / 0.25f));
+
 		float nextX = 8f;
 		if (_dash.Visible)
 		{
@@ -443,7 +462,12 @@ public partial class Main : Node2D
 			_ping.Position = new Vector2(nextX, 8f);
 			nextX += Tile + 6f;
 		}
-		bool anyTile = _dash.Visible || _barrier.Visible || _blink.Visible || _decoy.Visible || _ping.Visible;
+		if (_teleport.Visible)
+		{
+			_teleport.Position = new Vector2(nextX, 8f);
+			nextX += Tile + 6f;
+		}
+		bool anyTile = _dash.Visible || _barrier.Visible || _blink.Visible || _decoy.Visible || _ping.Visible || _teleport.Visible;
 		_battery.Position = anyTile ? new Vector2(nextX, 11f) : new Vector2(8f, 8f);
 		_note.Position = new Vector2(16f, anyTile ? 8f + Tile + 18f : _battery.Visible ? 20f : 6f);
 
@@ -474,6 +498,8 @@ public partial class Main : Node2D
 	private void DrawDecoy() => DrawAbilityTile(_decoy, DecoyIcon, _player.DecoyWait, _player.DecoyCooldown, "decoy", active: _player.DecoyUp);
 
 	private void DrawPing() => DrawAbilityTile(_ping, PingIcon, _player.PingWait, _player.PingCooldown, "ping", active: _player.PingUp);
+
+	private void DrawTeleport() => DrawAbilityTile(_teleport, TeleportIcon, _player.TeleportWait, _player.TeleportCooldown, "teleport", active: _player.TeleportBusy);
 
 	private void DrawAbilityTile(Control tile, Texture2D icon, float wait, float cooldown, string action, bool active)
 	{

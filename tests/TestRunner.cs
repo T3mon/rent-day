@@ -67,6 +67,7 @@ public partial class TestRunner : SceneTree
 		await KeymapViewWorks();
 		await LethalPassivesWork();
 		await EnemyTrackingSkillsWork();
+		await TeleportGoesThere();
 	}
 
 	private async Task Frames(int n)
@@ -1207,6 +1208,75 @@ public partial class TestRunner : SceneTree
 		world.Free();
 		SkillTree.UseDefaultsForTests();
 		Check("last one highlights the final enemy and ping briefly points to every living enemy", problems);
+	}
+
+	// Teleport: T opens the map (the camera pulls out) and T again cancels it for free; a spot inside a closed-off room
+	// is refused; an open one sinks you (hittable), takes you there untouchable, raises you (hittable) and starts the
+	// cooldown with the camera back in.
+	private async Task TeleportGoesThere()
+	{
+		var problems = new List<string>();
+		SkillTree.UseDefaultsForTests();
+		var world = new Node2D();
+		Root.AddChild(world);
+		CurrentScene = world;
+		var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+		world.AddChild(player);
+		var camera = player.GetNode<Camera2D>("Camera");
+		Vector2 boxCenter = new(300f, 300f);
+		foreach (var (offset, size) in new[]
+		{
+			(new Vector2(0f, -40f), new Vector2(96f, 12f)), (new Vector2(0f, 40f), new Vector2(96f, 12f)),
+			(new Vector2(-40f, 0f), new Vector2(12f, 96f)), (new Vector2(40f, 0f), new Vector2(12f, 96f)),
+		})
+		{
+			var side = new StaticBody2D { CollisionLayer = Layers.World, CollisionMask = 0, Position = boxCenter + offset };
+			side.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = size } });
+			world.AddChild(side);
+		}
+		await Frames(2);
+		LevelGrid.Build(world, new Rect2(-400f, -400f, 1200f, 800f));
+
+		if (!player.ActiveSkills.Any(s => s.Id == "teleport"))
+			problems.Add("teleport wasn't registered in Player.ActiveSkills for the skill wheel");
+		await Press("teleport");
+		if (player.Teleporting != Player.TeleportStage.Picking)
+			problems.Add("the teleport key didn't open the map");
+		await Frames(30);
+		if (!camera.Zoom.IsEqualApprox(Vector2.One * player.MapZoom))
+			problems.Add($"the camera didn't pull out for the map (zoom {camera.Zoom})");
+		if (player.PickTeleportSpot(boxCenter))
+			problems.Add("teleported into a closed-off room");
+		await Press("teleport");
+		await Frames(30);
+		if (player.TeleportBusy || player.TeleportWait > 0f || !camera.Zoom.IsEqualApprox(Vector2.One))
+			problems.Add($"T again didn't cancel for free (stage {player.Teleporting}, wait {player.TeleportWait}, zoom {camera.Zoom})");
+
+		Vector2 spot = new(200f, -100f);
+		await Press("teleport");
+		if (!player.PickTeleportSpot(spot) || player.Teleporting != Player.TeleportStage.Sinking)
+			problems.Add("an open spot didn't start the sink");
+		bool safeSinking = player.Dodging, safeTravelling = false, safeRising = false;
+		int risingTicks = 0;
+		for (int i = 0; i < 300 && player.TeleportBusy; i++)
+		{
+			await Frames(1);
+			safeTravelling |= player.Teleporting == Player.TeleportStage.Travelling && player.Dodging;
+			safeRising |= player.Teleporting == Player.TeleportStage.Rising && player.Dodging;
+			risingTicks += player.Teleporting == Player.TeleportStage.Rising ? 1 : 0;
+		}
+		if (risingTicks < 55)
+			problems.Add($"the rise was too short a window for enemies ({risingTicks} ticks, want about 1 s)");
+		if (safeSinking || safeRising || !safeTravelling)
+			problems.Add($"only the moment between the pools should be safe (sinking {safeSinking}, travelling {safeTravelling}, rising {safeRising})");
+		if (player.GlobalPosition.DistanceTo(spot) > 1f || player.TeleportBusy || player.TeleportWait <= 0f)
+			problems.Add($"didn't arrive and cool down (at {player.GlobalPosition}, stage {player.Teleporting}, wait {player.TeleportWait})");
+		await Frames(20);
+		if (!camera.Zoom.IsEqualApprox(Vector2.One) || !player.GetNode<Node2D>("Visual").Visible)
+			problems.Add($"the camera or the player didn't come back (zoom {camera.Zoom})");
+
+		world.Free();
+		Check("teleport opens the map, cancels free, refuses closed rooms, and is only safe between the pools", problems);
 	}
 
 	private static IEnumerable<string> Shaders(string folder)

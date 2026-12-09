@@ -117,7 +117,7 @@ public partial class Menu
 	internal static readonly string[] Shaders =
 		{ "res://art/goo_canvas.gdshader", "res://art/goo_stamp.gdshader", "res://art/vignette.gdshader", "res://ui/pause.gdshader",
 		  "res://effects/slow_motion.gdshader", "res://effects/afterimage.gdshader", "res://effects/decoy.gdshader", "res://ui/death.gdshader",
-		  "res://ui/accessibility.gdshader" };
+		  "res://ui/accessibility.gdshader", "res://effects/teleport.gdshader" };
 
 	private void WarmUp(ulong now)
 	{

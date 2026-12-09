@@ -53,6 +53,10 @@ public static class SkillTree
 		new("long_ping", "LONG PING", "Ping arrows stay visible twice as long.", 5, 1, Kind.Upgrade, false, "ping"),
 		new("quick_ping", "QUICK PING", "Ping recharges twice as fast.", 5, 2, Kind.Upgrade, false, "long_ping"),
 
+		new("teleport", "TELEPORT", "Pick any spot on the map, sink into the floor and rise out there.", 6, 0, Kind.Skill, true),
+		new("quick_teleport", "QUICK TELEPORT", "Teleport recharges twice as fast.", 6, 1, Kind.Upgrade, false, "teleport"),
+		new("safe_rise", "SAFE RISE", "Nothing can hit you while you sink and rise.", 6, 2, Kind.Upgrade, false, "quick_teleport"),
+
 		// passives (their own tab): always working, no key.
 		new("door_kill", "DOOR SLAM", "Slamming a door into an enemy kills him.", 0, 0, Kind.Passive, true),
 		new("lethal_fists", "IRON FISTS", "Bare-handed punches kill instead of knocking down.", 0, 1, Kind.Passive, true),
@@ -60,7 +64,7 @@ public static class SkillTree
 		new("quick_hands", "QUICK HANDS", "Grab and throw guns twice as fast.", 1, 0, Kind.Passive, false),
 	};
 
-	public static readonly string[] RowNames = { "DASH", "BLINK", "DECOY", "BARRIER", "SLOW MO", "PING" }; // the active rows
+	public static readonly string[] RowNames = { "DASH", "BLINK", "DECOY", "BARRIER", "SLOW MO", "PING", "TELEPORT" }; // the active rows
 
 	// Where its icon is: passives have their own folder.
 	public static string IconPath(Node node) => node.Kind == Kind.Passive ? $"res://art/icons/passives/{node.Id}.png" : $"res://art/icons/{node.Id}.png";
