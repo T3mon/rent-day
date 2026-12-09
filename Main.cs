@@ -35,7 +35,7 @@ public partial class Main : Node2D
 	// Every enemy on this floor is dead (the stairs up open).
 	public bool Cleared { get; private set; }
 
-	private Label _message;
+	private FloorClearBanner _banner;
 	private Label _ammo;
 	private ColorRect _fade;
 	private Label _note;
@@ -75,8 +75,8 @@ public partial class Main : Node2D
 		AddChild(level);
 		MoveChild(level, 0);
 
-		_message = GetNode<Label>("HUD/Message");
-		_message.Visible = false;
+		_banner = new FloorClearBanner { Name = "FloorClearBanner" };
+		GetNode("HUD").AddChild(_banner);
 		_ammo = GetNode<Label>("HUD/Ammo");
 		_fade = new ColorRect { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
 		_fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -127,7 +127,7 @@ public partial class Main : Node2D
 		GetNode("HUD").AddChild(_skillWheel);
 		_player.Died += () =>
 		{
-			_message.Visible = false; // FLOOR CLEAR, if it's still up
+			_banner.Dismiss(); // FLOOR CLEAR, if it's still up
 			_note.Visible = false;    // and NOW PLAYING: the rest of the HUD clears itself when you die
 			AddChild(new DeathScreen { Body = _player });
 		};
@@ -604,16 +604,11 @@ public partial class Main : Node2D
 		if (_floor == Floors.Length - 1 && !_testing)
 		{
 			_won = true;
-			ShowMessage("RENT COLLECTED\npress R");
+			string key = Menu.KeyName("restart", 0);
+			string sub = key != "" ? $"PRESS {key} TO RESTART" : "RESTART";
+			_banner.ShowBanner("RENT COLLECTED", sub, "DONE", holdEndMs: 2600f);
 			return;
 		}
-		ShowMessage("FLOOR CLEAR");
-		GetTree().CreateTimer(1.5).Timeout += () => _message.Visible = false; // out of the way on the walk to the stairs
-	}
-
-	private void ShowMessage(string text)
-	{
-		_message.Text = text;
-		_message.Visible = true;
+		_banner.ShowBanner("FLOOR CLEAR", _testing ? "TEST FLOOR" : "STAIRS OPEN", "CLEAR");
 	}
 }
