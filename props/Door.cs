@@ -132,6 +132,8 @@ public partial class Door : Node2D
 					Vector2 shove = _panel.GlobalTransform.Y.Normalized() * Mathf.Sign(_spin);
 					if (enemy.Blocks(shove))
 						enemy.Fend(shove, 120f, lower: true); // into his shield: shoved back, the shield knocked aside
+					else if (SkillTree.Has("door_kill"))
+						who.Die(shove);
 					else
 						who.KnockDown(shove);
 					_slamSound.Play();

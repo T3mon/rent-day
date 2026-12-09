@@ -500,7 +500,7 @@ public partial class Menu
 			this.Text("CLICK ANY ACTION OR KEY TO REBIND", 8, 207, SmallFont, 8, Soft);
 		}
 
-		this.Text($"TAB FILTER   {CompactKeyName("keymap")}/ESC CLOSE", W - 8, 207, SmallFont, 8, Dim, HorizontalAlignment.Right);
+		this.Text($"1-{KeyGroups.Length + 1} FILTER   {CompactKeyName("keymap")}/ESC CLOSE", W - 8, 207, SmallFont, 8, Dim, HorizontalAlignment.Right);
 	}
 
 	private void DrawFooterSlot(string slotNum, string keyText, int hitIndex, int slot, Color accent, ref float x)
@@ -681,10 +681,14 @@ public partial class Menu
 			return true;
 		}
 
-		if (e is InputEventKey { Pressed: true, Keycode: Key.Tab })
+		if (e is InputEventKey { Pressed: true, Echo: false } numKey)
 		{
-			SetKeymapFilter(_keymapFilter + 1 >= KeyGroups.Length ? -1 : _keymapFilter + 1);
-			return true;
+			int digit = (int)numKey.Keycode - (int)Key.Key1;
+			if (digit >= 0 && digit <= KeyGroups.Length)
+			{
+				SetKeymapFilter(digit - 1); // 1 = ALL (-1), 2..N+1 = group 0..N-1
+				return true;
+			}
 		}
 
 		if (Pressed(e, "ui_left", "move_left") || Pressed(e, "ui_right", "move_right"))

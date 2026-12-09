@@ -49,9 +49,11 @@ public static class SkillTree
 		new("big_meter", "BIG METER", "Slow motion lasts twice as long.", 4, 1, Kind.Upgrade, false, "slow_motion"),
 		new("kill_refill", "KILL REFILL", "Every kill fills the meter a bit.", 4, 2, Kind.Upgrade, false, "big_meter"),
 
-		// passives (their own tab): always working, no key. Two examples for now.
-		new("last_one", "LAST ONE", "An arrow points to the last enemy on the floor.", 0, 0, Kind.Passive, false),
-		new("quick_hands", "QUICK HANDS", "Grab and throw guns twice as fast.", 0, 1, Kind.Passive, false),
+		// passives (their own tab): always working, no key.
+		new("door_kill", "DOOR SLAM", "Slamming a door into an enemy kills him.", 0, 0, Kind.Passive, true),
+		new("lethal_fists", "IRON FISTS", "Bare-handed punches kill instead of knocking down.", 0, 1, Kind.Passive, true),
+		new("last_one", "LAST ONE", "An arrow points to the last enemy on the floor.", 1, 0, Kind.Passive, false),
+		new("quick_hands", "QUICK HANDS", "Grab and throw guns twice as fast.", 1, 1, Kind.Passive, false),
 	};
 
 	public static readonly string[] RowNames = { "DASH", "BLINK", "DECOY", "BARRIER", "SLOW MO" }; // the active rows
@@ -111,6 +113,13 @@ public static class SkillTree
 
 	// Automated tests start from the defaults and never touch the player's file.
 	internal static void UseDefaultsForTests() => (_on, _testing) = (Defaults(), true);
+
+	// Enables a node in memory only (for preview recording) without writing skills.json.
+	internal static void EnableInMemory(string id)
+	{
+		_testing = true;
+		On.Add(id);
+	}
 
 	private static HashSet<string> Load()
 	{

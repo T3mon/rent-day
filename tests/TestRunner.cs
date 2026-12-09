@@ -65,6 +65,7 @@ public partial class TestRunner : SceneTree
 		await RainStaysOutdoors();
 		await SkillTreeSwitches();
 		await KeymapViewWorks();
+		await LethalPassivesWork();
 	}
 
 	private async Task Frames(int n)
@@ -1016,6 +1017,121 @@ public partial class TestRunner : SceneTree
 		menu.Free();
 
 		Check("visual keymap covers all actions and opens cleanly", problems);
+	}
+
+	private async Task LethalPassivesWork()
+	{
+		var problems = new List<string>();
+		SkillTree.UseDefaultsForTests();
+
+		// 1. Door Slam: OFF -> knocks down; ON -> kills
+		foreach (bool enabled in new[] { false, true })
+		{
+			SkillTree.UseDefaultsForTests();
+			if (enabled)
+				SkillTree.Toggle("door_kill");
+
+			var world = new Node2D();
+			Root.AddChild(world);
+			CurrentScene = world;
+
+			var door = GD.Load<PackedScene>("res://props/door.tscn").Instantiate<Door>();
+			door.Position = new Vector2(0f, -20f);
+			door.Rotation = Mathf.Pi / 2f;
+			door.Length = 40f;
+			world.AddChild(door);
+
+			var enemy = GD.Load<PackedScene>("res://enemies/enemy.tscn").Instantiate<Enemy>();
+			enemy.Position = new Vector2(12f, 0f);
+			enemy.FacingDegrees = 180f;
+			enemy.ReactionTime = 99f;
+			world.AddChild(enemy);
+
+			await Frames(2);
+			door.Shove(Vector2.Right, door.SwingSpeed, byPlayer: true);
+			await Frames(10);
+
+			if (!enabled && (!enemy.IsDown || enemy.IsDead))
+				problems.Add("door slam without door_kill didn't knock down non-lethally");
+			if (enabled && !enemy.IsDead)
+				problems.Add("door slam with door_kill didn't kill the enemy");
+
+			world.Free();
+		}
+
+		// 2. Iron Fists: OFF -> bare-handed punch knocks down; ON -> kills
+		foreach (bool enabled in new[] { false, true })
+		{
+			SkillTree.UseDefaultsForTests();
+			if (enabled)
+				SkillTree.Toggle("lethal_fists");
+
+			var world = new Node2D();
+			Root.AddChild(world);
+			CurrentScene = world;
+
+			var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+			player.Position = new Vector2(-14f, 0f);
+			world.AddChild(player);
+
+			var enemy = GD.Load<PackedScene>("res://enemies/enemy.tscn").Instantiate<Enemy>();
+			enemy.Position = new Vector2(0f, 0f);
+			enemy.FacingDegrees = 180f;
+			enemy.ReactionTime = 99f;
+			world.AddChild(enemy);
+
+			await Frames(2);
+			Vector2 aimDir = (player.GetGlobalMousePosition() - player.GlobalPosition).Normalized();
+			if (aimDir.LengthSquared() > 0.01f)
+				enemy.Position = player.GlobalPosition + aimDir * 14f;
+			Input.ActionPress("shoot");
+			await Frames(4);
+			Input.ActionRelease("shoot");
+			await Frames(6);
+
+			if (!enabled && (!enemy.IsDown || enemy.IsDead))
+				problems.Add("bare-handed punch without lethal_fists didn't knock down non-lethally");
+			if (enabled && !enemy.IsDead)
+				problems.Add("bare-handed punch with lethal_fists didn't kill the enemy");
+
+			world.Free();
+		}
+
+		// 3. Iron Fists still cannot kill a KnockProof Dog bare-handed
+		{
+			SkillTree.UseDefaultsForTests();
+			SkillTree.Toggle("lethal_fists");
+
+			var world = new Node2D();
+			Root.AddChild(world);
+			CurrentScene = world;
+
+			var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+			player.Position = new Vector2(-14f, 0f);
+			world.AddChild(player);
+
+			var dog = GD.Load<PackedScene>("res://enemies/dog.tscn").Instantiate<Dog>();
+			dog.Position = new Vector2(0f, 0f);
+			dog.ReactionTime = 99f;
+			world.AddChild(dog);
+
+			await Frames(2);
+			Vector2 aimDir = (player.GetGlobalMousePosition() - player.GlobalPosition).Normalized();
+			if (aimDir.LengthSquared() > 0.01f)
+				dog.Position = player.GlobalPosition + aimDir * 14f;
+			Input.ActionPress("shoot");
+			await Frames(4);
+			Input.ActionRelease("shoot");
+			await Frames(6);
+
+			if (dog.IsDead || dog.IsDown)
+				problems.Add("bare-handed punch with lethal_fists shouldn't hurt a dog");
+
+			world.Free();
+		}
+
+		SkillTree.UseDefaultsForTests();
+		Check("door slam and iron fists passives kill when on and knock down when off", problems);
 	}
 
 	private static IEnumerable<string> Shaders(string folder)

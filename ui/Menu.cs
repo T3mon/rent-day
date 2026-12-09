@@ -360,12 +360,14 @@ public partial class Menu : Control
 		Viewport viewport = GetViewport(); // picking New game or Load takes this menu out of the tree
 		bool settings = _view == View.Settings;
 		int count = Count();
-		if (_view == View.Skills && e is InputEventKey { Pressed: true, Keycode: Key.Tab })
-			SkillTabTo(1 - _skillTab);
+		if (_view == View.Skills && e.IsActionPressed("skill_tree")) // the key that opened it closes it
+			Back();
+		else if (_view == View.Skills && e is InputEventKey { Pressed: true, Keycode: Key.Key1 })
+			SkillTabTo(0);
+		else if (_view == View.Skills && e is InputEventKey { Pressed: true, Keycode: Key.Key2 })
+			SkillTabTo(1);
 		else if (_view == View.Skills && WalkKey(e) is Vector2 way)
 			WalkTree(way);
-		else if (_view == View.Skills && e.IsActionPressed("skill_tree")) // the key that opened it closes it
-			Back();
 		else if (_view is View.Main or View.Pause or View.Settings or View.Skills && e.IsActionPressed("keymap"))
 			OpenKeymap(_view == View.Skills && Picked.Kind == SkillTree.Kind.Skill ? Picked.Id : null);
 		else if (Pressed(e, "ui_up", "move_up"))
