@@ -51,6 +51,7 @@ public partial class Menu
 		new("skills", "decoy", "DECOY", "DECOY", null),
 		new("skills", "barrier", "BARRIER", "BARRIER", null),
 		new("skills", "slow_motion", "SLOW MOTION", "SLOW MO", null),
+		new("skills", "ping", "PING", "PING", null),
 		new("skills", "skill_wheel", "SKILL WHEEL", "SKILL WHEEL", "Opens a radial wheel to trigger any active skill."),
 
 		// GAME

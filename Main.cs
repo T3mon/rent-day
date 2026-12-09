@@ -53,6 +53,10 @@ public partial class Main : Node2D
 	private Control _decoy;
 	private float _decoyGlow; // seconds the decoy tile stays up, fully lit, after it recharges
 	private static readonly Texture2D DecoyIcon = GD.Load<Texture2D>("res://art/icons/decoy.png"); // 14 px
+	private Control _ping;
+	private float _pingGlow; // seconds the ping tile stays up, fully lit, after it recharges
+	private static readonly Texture2D PingIcon = GD.Load<Texture2D>("res://art/icons/ping.png"); // 14 px
+	private EnemyTracker _enemyTracker;
 	private SkillWheel _skillWheel;
 	private Control _soundAlert;
 	private Vector2 _barkWorldPos;
@@ -109,6 +113,9 @@ public partial class Main : Node2D
 		_decoy = new Control { Name = "Decoy", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
 		_decoy.Draw += DrawDecoy;
 		GetNode("HUD").AddChild(_decoy);
+		_ping = new Control { Name = "Ping", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_ping.Draw += DrawPing;
+		GetNode("HUD").AddChild(_ping);
 		_battery = new Control { Name = "SlowMeter", Position = new Vector2(8, 8), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
 		_battery.Draw += DrawBattery;
 		GetNode("HUD").AddChild(_battery);
@@ -122,6 +129,10 @@ public partial class Main : Node2D
 
 		// Groups are tags set in the scenes: everyone tagged "player" / "enemies".
 		_player = (Player)GetTree().GetFirstNodeInGroup("player");
+		_enemyTracker = new EnemyTracker { Name = "EnemyTracker" };
+		_enemyTracker.Bind(_player);
+		GetNode("HUD").AddChild(_enemyTracker);
+		GetNode("HUD").MoveChild(_enemyTracker, 0); // under ability tiles, banner, and skill wheel
 		_skillWheel = new SkillWheel { Name = "SkillWheel" };
 		_skillWheel.Bind(_player);
 		GetNode("HUD").AddChild(_skillWheel);
@@ -400,6 +411,12 @@ public partial class Main : Node2D
 		if (_decoy.Visible)
 			_decoy.QueueRedraw();
 
+		bool pingBusy = !_player.IsDead && (_player.PingUp || _player.PingWait > 0f);
+		_pingGlow = pingBusy ? 0.3f : _player.IsDead ? 0f : Mathf.Max(_pingGlow - dt, 0f);
+		_ping.Visible = pingBusy || _pingGlow > 0f;
+		if (_ping.Visible)
+			_ping.QueueRedraw();
+
 		float nextX = 8f;
 		if (_dash.Visible)
 		{
@@ -421,7 +438,12 @@ public partial class Main : Node2D
 			_decoy.Position = new Vector2(nextX, 8f);
 			nextX += Tile + 6f;
 		}
-		bool anyTile = _dash.Visible || _barrier.Visible || _blink.Visible || _decoy.Visible;
+		if (_ping.Visible)
+		{
+			_ping.Position = new Vector2(nextX, 8f);
+			nextX += Tile + 6f;
+		}
+		bool anyTile = _dash.Visible || _barrier.Visible || _blink.Visible || _decoy.Visible || _ping.Visible;
 		_battery.Position = anyTile ? new Vector2(nextX, 11f) : new Vector2(8f, 8f);
 		_note.Position = new Vector2(16f, anyTile ? 8f + Tile + 18f : _battery.Visible ? 20f : 6f);
 
@@ -450,6 +472,8 @@ public partial class Main : Node2D
 	private void DrawBlink() => DrawAbilityTile(_blink, BlinkIcon, _player.BlinkWait, _player.BlinkCooldown, "blink", active: _player.Blinking);
 
 	private void DrawDecoy() => DrawAbilityTile(_decoy, DecoyIcon, _player.DecoyWait, _player.DecoyCooldown, "decoy", active: _player.DecoyUp);
+
+	private void DrawPing() => DrawAbilityTile(_ping, PingIcon, _player.PingWait, _player.PingCooldown, "ping", active: _player.PingUp);
 
 	private void DrawAbilityTile(Control tile, Texture2D icon, float wait, float cooldown, string action, bool active)
 	{

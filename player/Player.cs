@@ -114,6 +114,14 @@ public partial class Player : Character
 	public float BarrierWait { get; private set; } // seconds until ready again; 0 = ready
 	public bool BarrierUp => BarrierLeft > 0f;
 
+	// Ping ("ping", X): sends out a brief pulse that points arrows toward every living enemy on the floor.
+	[Export] public float PingTime = 1.15f;        // very short window the arrows stay visible
+	[Export] public float PingCooldown = 8f;       // seconds before you can ping again
+
+	public float PingLeft { get; private set; }    // seconds left active; > 0 = arrows are showing
+	public float PingWait { get; private set; }    // seconds until ready again; 0 = ready
+	public bool PingUp => PingLeft > 0f;
+
 	private List<ActiveSkill> _activeSkills;
 
 	// Single source of truth for every active skill the player currently has.
@@ -156,6 +164,12 @@ public partial class Player : Character
 			Cooldown: () => DecoyCooldown,
 			Trigger: () => TryDecoy(),
 			IsActive: () => DecoyUp),
+		new("ping", "PING", "ping", "res://art/icons/ping.png",
+			IsReady: () => PingWait <= 0f && !PingUp,
+			Wait: () => PingWait,
+			Cooldown: () => PingCooldown,
+			Trigger: () => TryPing(),
+			IsActive: () => PingUp),
 	];
 
 	private const float ShieldAhead = 12f;     // how far in front of you he's held
@@ -167,6 +181,7 @@ public partial class Player : Character
 	private static readonly AudioStream BarrierPopSound = GD.Load<AudioStream>("res://audio/barrier_pop.wav"); // a sci-fi impact
 	private static readonly AudioStream BlinkSound = GD.Load<AudioStream>("res://audio/blink.wav");            // phase blink sweep
 	private static readonly AudioStream DecoyCastSound = GD.Load<AudioStream>("res://audio/decoy_cast.wav");   // holo projection sweep
+	private static readonly AudioStream PingSound = GD.Load<AudioStream>("res://audio/ping.wav");              // brief enemy sonar pulse
 
 	private Camera2D _camera;
 	private AudioStreamPlayer2D _blowSound, _finalBlowSound, _grabSound, _struggleSound, _bodyFallSound;
@@ -200,6 +215,7 @@ public partial class Player : Character
 	private float _barrierGraceLeft;
 	private AudioStreamPlayer2D _blinkSound;
 	private AudioStreamPlayer2D _decoySound;
+	private AudioStreamPlayer2D _pingSound;
 	private float _blinkLeft;
 	private Vector2 _blinkTarget;
 	private float _blinkAngle;
@@ -227,11 +243,14 @@ public partial class Player : Character
 		AddChild(_blinkSound);
 		_decoySound = new AudioStreamPlayer2D { Stream = DecoyCastSound };
 		AddChild(_decoySound);
+		_pingSound = new AudioStreamPlayer2D { Stream = PingSound };
+		AddChild(_pingSound);
 		Died += () => DropShield(Visual.Transform.X); // shot from behind: he goes down with you
 		Died += () =>
 		{
 			BarrierLeft = 0f;
 			_barrierGraceLeft = 0f;
+			PingLeft = 0f;
 			_lookToggled = false;
 			_barrierVisual.SetActive(0f);
 			EndSlowMotion();
@@ -277,6 +296,7 @@ public partial class Player : Character
 		UpdateSlowMotion(1f / Engine.PhysicsTicksPerSecond); // ticks keep coming 60 times a real second, at any game speed
 		UpdateSwing(dt);
 		UpdateBarrier(dt);
+		UpdatePing(dt);
 		DashWait = Mathf.Max(DashWait - dt, 0f);
 		DecoyWait = Mathf.Max(DecoyWait - dt, 0f);
 		UpdateBlink(dt);
@@ -309,6 +329,9 @@ public partial class Player : Character
 
 		if (Input.IsActionJustPressed("decoy"))
 			TryDecoy();
+
+		if (Input.IsActionJustPressed("ping"))
+			TryPing();
 
 		if (Input.IsActionJustPressed("blink"))
 			TryBlink();
@@ -452,6 +475,20 @@ public partial class Player : Character
 		return true;
 	}
 
+	// Emits a short enemy-tracking pulse if ready. Used by both the X hotkey and the skill wheel.
+	public bool TryPing()
+	{
+		if (!SkillTree.Has("ping"))
+			return false;
+		if (IsDead || PingWait > 0f || PingUp)
+			return false;
+		PingLeft = PingTime;
+		PingPulse.Spawn(this, GlobalPosition);
+		_pingSound.PitchScale = (float)GD.RandRange(0.98, 1.03);
+		_pingSound.Play();
+		return true;
+	}
+
 	// Starts a dash in `direction` (or current WASD / aim direction if omitted). Used by Space and the skill wheel.
 	public bool TryDash(Vector2? direction = null)
 	{
@@ -559,6 +596,19 @@ public partial class Player : Character
 		}
 		else
 			BarrierWait = Mathf.Max(BarrierWait - dt, 0f);
+	}
+
+	// Counts down the brief Ping arrow window and its recharge cooldown.
+	private void UpdatePing(float dt)
+	{
+		if (PingLeft > 0f)
+		{
+			PingLeft = Mathf.Max(PingLeft - dt, 0f);
+			if (PingLeft <= 0f)
+				PingWait = DevSettings.Current.NoCooldowns ? 0f : PingCooldown;
+		}
+		else
+			PingWait = Mathf.Max(PingWait - dt, 0f);
 	}
 
 	// Absorbs one lethal attack while the barrier is up (plus a short grace window for multi-pellet blasts).

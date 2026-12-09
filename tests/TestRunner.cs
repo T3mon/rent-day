@@ -66,6 +66,7 @@ public partial class TestRunner : SceneTree
 		await SkillTreeSwitches();
 		await KeymapViewWorks();
 		await LethalPassivesWork();
+		await EnemyTrackingSkillsWork();
 	}
 
 	private async Task Frames(int n)
@@ -1132,6 +1133,80 @@ public partial class TestRunner : SceneTree
 
 		SkillTree.UseDefaultsForTests();
 		Check("door slam and iron fists passives kill when on and knock down when off", problems);
+	}
+
+	private async Task EnemyTrackingSkillsWork()
+	{
+		var problems = new List<string>();
+		SkillTree.UseDefaultsForTests();
+
+		var world = new Node2D();
+		Root.AddChild(world);
+		CurrentScene = world;
+
+		var player = GD.Load<PackedScene>("res://player/player.tscn").Instantiate<Player>();
+		player.Position = Vector2.Zero;
+		world.AddChild(player);
+
+		var tracker = new EnemyTracker();
+		tracker.Bind(player);
+		world.AddChild(tracker);
+
+		var enemy1 = GD.Load<PackedScene>("res://enemies/enemy.tscn").Instantiate<Enemy>();
+		enemy1.Position = new Vector2(80f, 0f);
+		enemy1.ReactionTime = 99f;
+		world.AddChild(enemy1);
+
+		var enemy2 = GD.Load<PackedScene>("res://enemies/enemy.tscn").Instantiate<Enemy>();
+		enemy2.Position = new Vector2(-120f, 60f);
+		enemy2.ReactionTime = 99f;
+		world.AddChild(enemy2);
+
+		await Frames(3);
+
+		if (!player.ActiveSkills.Any(s => s.Id == "ping"))
+			problems.Add("ping wasn't registered in Player.ActiveSkills for the skill wheel");
+
+		// 1. Ping points to every living enemy briefly, then cools down
+		if (player.PingUp || tracker.PingArrowCount != 0)
+			problems.Add("ping was active before pressing it");
+
+		await Press("ping");
+		await Frames(2);
+		if (!player.PingUp || tracker.PingArrowCount != 2)
+			problems.Add($"ping expected 2 arrows while active, got PingUp={player.PingUp} count={tracker.PingArrowCount}");
+		if (player.TryPing())
+			problems.Add("ping fired a second time while already active");
+
+		await Frames(80); // > PingTime (1.15 s at 60 Hz)
+		if (player.PingUp || player.PingWait <= 0f || tracker.PingArrowCount != 0)
+			problems.Add($"ping didn't expire into cooldown cleanly (up={player.PingUp}, wait={player.PingWait}, count={tracker.PingArrowCount})");
+
+		// 2. Last One passive activates only when exactly 1 enemy is left and the passive is ON
+		SkillTree.Toggle("last_one"); // ON
+		await Frames(2);
+		if (tracker.LastOneTargetCount != 0)
+			problems.Add("last_one highlighted while 2 enemies were still alive");
+
+		enemy1.Die(Vector2.Right);
+		await Frames(2);
+		if (tracker.LastOneTargetCount != 1 || !tracker.Visible)
+			problems.Add($"last_one didn't highlight the single remaining enemy (count={tracker.LastOneTargetCount}, visible={tracker.Visible})");
+
+		SkillTree.Toggle("last_one"); // OFF
+		await Frames(2);
+		if (tracker.LastOneTargetCount != 0)
+			problems.Add("last_one stayed active when switched off");
+
+		SkillTree.Toggle("last_one"); // ON again, then kill last enemy
+		enemy2.Die(Vector2.Left);
+		await Frames(2);
+		if (tracker.LastOneTargetCount != 0)
+			problems.Add("last_one stayed active after all enemies died");
+
+		world.Free();
+		SkillTree.UseDefaultsForTests();
+		Check("last one highlights the final enemy and ping briefly points to every living enemy", problems);
 	}
 
 	private static IEnumerable<string> Shaders(string folder)

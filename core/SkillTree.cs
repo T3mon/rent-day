@@ -49,14 +49,18 @@ public static class SkillTree
 		new("big_meter", "BIG METER", "Slow motion lasts twice as long.", 4, 1, Kind.Upgrade, false, "slow_motion"),
 		new("kill_refill", "KILL REFILL", "Every kill fills the meter a bit.", 4, 2, Kind.Upgrade, false, "big_meter"),
 
+		new("ping", "PING", "Briefly points arrows to every enemy still alive.", 5, 0, Kind.Skill, true),
+		new("long_ping", "LONG PING", "Ping arrows stay visible twice as long.", 5, 1, Kind.Upgrade, false, "ping"),
+		new("quick_ping", "QUICK PING", "Ping recharges twice as fast.", 5, 2, Kind.Upgrade, false, "long_ping"),
+
 		// passives (their own tab): always working, no key.
 		new("door_kill", "DOOR SLAM", "Slamming a door into an enemy kills him.", 0, 0, Kind.Passive, true),
 		new("lethal_fists", "IRON FISTS", "Bare-handed punches kill instead of knocking down.", 0, 1, Kind.Passive, true),
-		new("last_one", "LAST ONE", "An arrow points to the last enemy on the floor.", 1, 0, Kind.Passive, false),
-		new("quick_hands", "QUICK HANDS", "Grab and throw guns twice as fast.", 1, 1, Kind.Passive, false),
+		new("last_one", "LAST ONE", "Highlights the last enemy alive and points an arrow to him.", 0, 2, Kind.Passive, true),
+		new("quick_hands", "QUICK HANDS", "Grab and throw guns twice as fast.", 1, 0, Kind.Passive, false),
 	};
 
-	public static readonly string[] RowNames = { "DASH", "BLINK", "DECOY", "BARRIER", "SLOW MO" }; // the active rows
+	public static readonly string[] RowNames = { "DASH", "BLINK", "DECOY", "BARRIER", "SLOW MO", "PING" }; // the active rows
 
 	// Where its icon is: passives have their own folder.
 	public static string IconPath(Node node) => node.Kind == Kind.Passive ? $"res://art/icons/passives/{node.Id}.png" : $"res://art/icons/{node.Id}.png";
