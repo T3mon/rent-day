@@ -175,7 +175,8 @@ public partial class Character
 					decoy.Hit(facing);
 				continue;
 			}
-			if (hit["collider"].As<GodotObject>() is not Character target || target.IsDead || (target.IsDown && !_swung.Lethal) || !_struck.Add(target))
+			bool lethal = _swung.Lethal || (!Gun.HeldByEnemy && SkillTree.Has("lethal_fists"));
+			if (hit["collider"].As<GodotObject>() is not Character target || target.IsDead || (target.IsDown && !lethal) || !_struck.Add(target))
 				continue;
 			var between = PhysicsRayQueryParameters2D.Create(GlobalPosition, target.GlobalPosition, Layers.World | Layers.Doors);
 			if (space.IntersectRay(between).Count > 0)
@@ -184,7 +185,7 @@ public partial class Character
 			Vector2 direction = (target.GlobalPosition - GlobalPosition).Normalized();
 			if (target is Enemy guard && guard.Blocks(direction))
 			{
-				guard.Fend(direction, _swung.Lethal ? 160f : 0f); // a bat or knife on the shield shoves him back a little
+				guard.Fend(direction, lethal ? 160f : 0f); // a bat or knife on the shield shoves him back a little
 				continue;
 			}
 			if (target is Enemy { MeleeProof: true } || (!_swung.Lethal && target is Enemy { KnockProof: true }))
@@ -196,7 +197,7 @@ public partial class Character
 			_strikeSound.Play();
 			if (!Gun.HeldByEnemy)
 				ShakeCamera.Shake(_swung.Shake);
-			if (_swung.Lethal)
+			if (lethal)
 				target.Die(direction);
 			else
 				target.KnockDown(direction);

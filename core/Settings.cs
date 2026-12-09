@@ -146,6 +146,9 @@ public partial class Settings : Node
 		ResetKeys();
 	}
 
+	// Used by tools/previews/record.gd to enable a passive in memory without saving skills.json.
+	public void EnablePreviewPassive(string id) => SkillTree.EnableInMemory(id);
+
 	// Used by automated tests so local user preferences (e.g. Easy difficulty or 70% speed) never skew test outcomes.
 	internal static void ApplyTestDefaults()
 	{

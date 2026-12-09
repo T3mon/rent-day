@@ -15,6 +15,7 @@ var _clips := [
 	"blink_1", "blink_2",
 	"decoy_1", "decoy_2", "decoy_3",
 	"slow_motion_1", "slow_motion_2",
+	"door_kill_1", "lethal_fists_1",
 ]
 var _clip_index := -1
 var _tick := 0
@@ -159,6 +160,22 @@ func _setup_stage(clip: String) -> void:
 			_player.global_position = Vector2(394.0, 382.0)
 			_warp_world(Vector2(474.0, 392.0))
 			_enemy = _spawn_enemy(Vector2(474.0, 390.0), 180.0)
+		"door_kill_1":
+			# Real doorway (Door2 at 420,176..216) between two walled rooms on Level 1
+			get_root().get_node("Settings").call("EnablePreviewPassive", "door_kill")
+			_cam_target = Vector2(422.0, 196.0)
+			_player.global_position = Vector2(382.0, 196.0)
+			_warp_world(Vector2(458.0, 196.0))
+			_enemy = _spawn_enemy(Vector2(438.0, 196.0), 180.0)
+		"lethal_fists_1":
+			# Real room brawl: player rushes through 3 guards in rapid bare-handed succession
+			get_root().get_node("Settings").call("EnablePreviewPassive", "lethal_fists")
+			_cam_target = Vector2(414.0, 390.0)
+			_player.global_position = Vector2(386.0, 390.0)
+			_warp_world(Vector2(420.0, 386.0))
+			_enemy = _spawn_enemy(Vector2(416.0, 388.0), 180.0)
+			_spawn_enemy(Vector2(452.0, 376.0), 180.0)
+			_spawn_enemy(Vector2(486.0, 390.0), 180.0)
 
 	_cam_offset = _cam_target - _player.global_position if _player else Vector2.ZERO
 	if _cam:
@@ -336,6 +353,45 @@ func _process(_delta: float) -> bool:
 				Input.action_release("move_up")
 			elif t == 88:
 				Input.action_release("slow_motion")
+		"door_kill_1":
+			total_ticks = 80
+			_warp_world(Vector2(458.0, 196.0))
+			if t == 6:
+				Input.action_press("move_right")
+			elif t == 34:
+				Input.action_release("move_right")
+		"lethal_fists_1":
+			total_ticks = 88
+			if t < 24:
+				_warp_world(Vector2(422.0, 388.0))
+			elif t < 44:
+				_warp_world(Vector2(456.0, 376.0))
+			else:
+				_warp_world(Vector2(492.0, 390.0))
+			# Rush guard 1 -> punch
+			if t == 4:
+				Input.action_press("move_right")
+			elif t == 14:
+				Input.action_press("shoot")
+			elif t == 18:
+				Input.action_release("shoot")
+			# Pivot up-right into guard 2 -> punch
+			elif t == 24:
+				Input.action_press("move_up")
+			elif t == 32:
+				Input.action_release("move_up")
+				Input.action_press("shoot")
+			elif t == 36:
+				Input.action_release("shoot")
+			# Pivot down-right into guard 3 -> punch
+			elif t == 44:
+				Input.action_press("move_down")
+			elif t == 52:
+				Input.action_release("move_down")
+				Input.action_press("shoot")
+			elif t == 58:
+				Input.action_release("shoot")
+				Input.action_release("move_right")
 
 	if t % FRAME_STEP == 0:
 		_capture_frame(clip)

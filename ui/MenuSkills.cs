@@ -142,7 +142,7 @@ public partial class Menu
 		this.Text("KEYMAP", kmX + kmW / 2f, 16, SmallFont, 8, KeyViolet, HorizontalAlignment.Center);
 		_hits.Add((new Rect2(kmX, 7, kmW, 12), KeymapHitOpenFromSkills, -1, -1));
 
-		this.Text($"TAB PAGE   ENTER SWITCH   {KeyName("skill_tree", 0)}/ESC CLOSE", W - 8, 16, SmallFont, 8, Dim, HorizontalAlignment.Right);
+		this.Text($"1/2 PAGE   ENTER SWITCH   {KeyName("skill_tree", 0)}/ESC CLOSE", W - 8, 16, SmallFont, 8, Dim, HorizontalAlignment.Right);
 		this.R(8, 23, W - 16, 1, Track);
 		DrawDetails(Picked, now);
 		DrawLegend();
