@@ -134,7 +134,15 @@ public partial class Menu
 			_hits.Add((new Rect2(tabX - 4, 6, tabWidth + 8, 15), -1, i, -1));
 			tabX += tabWidth + 16;
 		}
-		this.Text($"TAB  PAGE     ENTER  SWITCH     {KeyName("skill_tree", 0)} / ESC  CLOSE", W - 8, 16, SmallFont, 8, Dim, HorizontalAlignment.Right);
+		// Clickable KEYMAP shortcut button right in the Skills header
+		const float kmW = 46f;
+		float kmX = tabX - 2f;
+		this.R(kmX, 7, kmW, 12, KeyIdleFill);
+		this.Outline(kmX, 7, kmW, 12, KeyViolet);
+		this.Text("KEYMAP", kmX + kmW / 2f, 16, SmallFont, 8, KeyViolet, HorizontalAlignment.Center);
+		_hits.Add((new Rect2(kmX, 7, kmW, 12), KeymapHitOpenFromSkills, -1, -1));
+
+		this.Text($"TAB PAGE   ENTER SWITCH   {KeyName("skill_tree", 0)}/ESC CLOSE", W - 8, 16, SmallFont, 8, Dim, HorizontalAlignment.Right);
 		this.R(8, 23, W - 16, 1, Track);
 		DrawDetails(Picked, now);
 		DrawLegend();
@@ -269,8 +277,9 @@ public partial class Menu
 		{
 			string key = KeyName(node.Id, 0);
 			float labelX = left + this.Text("SKILL", left, 115, SmallFont, 8, Dim) + 8f;
-			float keyW = key is "LMB" or "RMB" ? 7f : Math.Max(11f, Width(key, SmallFont, 8) + 6f);
+			float keyW = key is "LMB" or "RMB" or "MMB" ? 7f : Math.Max(11f, Width(key, SmallFont, 8) + 6f);
 			Keycap(key, labelX + keyW / 2f, 112f);
+			_hits.Add((new Rect2(labelX - 2f, 106f, keyW + 4f, 13f), KeymapHitOpenFromSkills, -1, -1));
 		}
 		else
 		{

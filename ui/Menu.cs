@@ -16,7 +16,7 @@ public partial class Menu : Control
 
 	[Export] public bool Paused;
 
-	private enum View { Main, Pause, Load, NewGame, Settings, Confirm, Music, Loading, Skills }
+	private enum View { Main, Pause, Load, NewGame, Settings, Confirm, Music, Loading, Skills, Keymap }
 
 	private static readonly string[] PauseItems = { "RESUME", "SKILLS", "LOAD GAME", "MUSIC", "SETTINGS", "QUIT TO MENU" };
 	private static readonly string[] MusicRows = { "PLAYER", "SHUFFLE", "LOOP", "VOLUME", "BACK" }; // PLAYER: back, pause, next
@@ -53,18 +53,7 @@ public partial class Menu : Control
 		},
 	};
 
-	// The controls tab: actions in groups, each with its main and second key, read from the input map. Picking
-	// a key box waits for the new key (_rebinding). PAUSE stays on Esc; the row with no action resets every key.
-	private static readonly (string Group, string Label, string Action)[] Keys =
-	{
-		("COMBAT", null, null), (null, "SHOOT, SWING", "shoot"), (null, "GRAB, THROW", "grab"), (null, "EXECUTE", "execute"), (null, "HUMAN SHIELD", "shield"),
-		(null, "SLOW MOTION", "slow_motion"), (null, "DASH", "dash"), (null, "BARRIER", "barrier"), (null, "BLINK", "blink"), (null, "DECOY", "decoy"), (null, "SKILL WHEEL", "skill_wheel"),
-		("MOVE", null, null), (null, "MOVE UP", "move_up"), (null, "MOVE DOWN", "move_down"), (null, "MOVE LEFT", "move_left"),
-		(null, "MOVE RIGHT", "move_right"), (null, "LOOK AHEAD", "look"),
-		("GAME", null, null), (null, "RESTART FLOOR", "restart"), (null, "PAUSE", "ui_cancel"), (null, "NEXT SONG", "next_song"), (null, "SKILL TREE", "skill_tree"),
-		(null, "RESET TO DEFAULT KEYS", ""),
-	};
-	private static readonly (string Label, string Action)[] KeyRows = Keys.Where(entry => entry.Group == null).Select(entry => (entry.Label, entry.Action)).ToArray();
+	// Controls tab rows (Keys, KeyRows) are built from KeyGroups + KeyActions in ui/MenuKeymap.cs.
 
 	private View _view;
 	private readonly Stack<(View View, int Sel)> _back = new();
@@ -87,7 +76,8 @@ public partial class Menu : Control
 			ReadyLoading();
 			return;
 		}
-		_view = StartOnSkills ? View.Skills : Paused ? View.Pause : View.Main;
+		_view = StartOnKeymap ? View.Keymap : StartOnSkills ? View.Skills : Paused ? View.Pause : View.Main;
+		_keymapAction = KeyActions[0].Action;
 		_saves = SaveGame.All();
 		if (!Paused)
 		{
@@ -229,7 +219,7 @@ public partial class Menu : Control
 					});
 				}
 				else if (KeyRows[_sel].Action == "ui_cancel")
-					Toast("PAUSE IS ALWAYS ESC");
+					Toast("MENU IS ALWAYS ESC");
 				else
 					_rebinding = true;
 				break;
@@ -345,6 +335,12 @@ public partial class Menu : Control
 	// ---------------------------------------------------------------- input
 	public override void _UnhandledInput(InputEvent e)
 	{
+		if (_view == View.Keymap)
+		{
+			if (HandleKeymapKey(e))
+				GetViewport().SetInputAsHandled();
+			return;
+		}
 		if (_rebinding) // the next key goes in the key box; Esc changes nothing
 		{
 			if (e.IsActionPressed("ui_cancel"))
@@ -370,6 +366,8 @@ public partial class Menu : Control
 			WalkTree(way);
 		else if (_view == View.Skills && e.IsActionPressed("skill_tree")) // the key that opened it closes it
 			Back();
+		else if (_view is View.Main or View.Pause or View.Settings or View.Skills && e.IsActionPressed("keymap"))
+			OpenKeymap(_view == View.Skills && Picked.Kind == SkillTree.Kind.Skill ? Picked.Id : null);
 		else if (Pressed(e, "ui_up", "move_up"))
 			_sel = settings ? Math.Max(-1, _sel - 1) : (_sel - 1 + count) % count;
 		else if (Pressed(e, "ui_down", "move_down"))
@@ -418,6 +416,40 @@ public partial class Menu : Control
 
 	public override void _GuiInput(InputEvent e)
 	{
+		if (_view == View.Keymap)
+		{
+			if (_keymapRebind != null)
+			{
+				if (e is InputEventMouseButton { Pressed: true } click && click.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight))
+				{
+					if (click.ButtonIndex == MouseButton.Left && HitAt(click.Position) is { } boardHit && boardHit.Index >= KeymapHitBoard && boardHit.Index < KeymapHitBoard + BoardKeys.Length)
+						HandleKeymapClick(boardHit.Index);
+					else
+						ApplyKeymapBind(new InputEventMouseButton { ButtonIndex = click.ButtonIndex });
+					AcceptEvent();
+				}
+				return;
+			}
+			if (e is InputEventMouseMotion kmMotion)
+			{
+				if (HitAt(kmMotion.Position) is { } kmHover)
+					HandleKeymapHover(kmHover.Index);
+				else
+					_keymapHoverBoard = -1;
+				return;
+			}
+			if (e is InputEventMouseButton { Pressed: true } kmButton)
+			{
+				AcceptEvent();
+				if (kmButton.ButtonIndex == MouseButton.Right)
+					Back();
+				else if (kmButton.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+					HandleKeymapScroll(kmButton.Position, kmButton.ButtonIndex == MouseButton.WheelDown ? 1 : -1);
+				else if (kmButton.ButtonIndex == MouseButton.Left && HitAt(kmButton.Position) is { } kmHit)
+					HandleKeymapClick(kmHit.Index);
+			}
+			return;
+		}
 		if (_rebinding) // a mouse button goes in the key box (not the wheel)
 		{
 			if (e is InputEventMouseButton { Pressed: true } click && click.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight))
@@ -430,7 +462,7 @@ public partial class Menu : Control
 		{
 			if (HitAt(motion.Position) is { } hover)
 			{
-				if (hover.Index != PreviewHit && (_view != View.Skills || hover.Tab < 0)) // on the SKILLS page a tab only changes on a click
+				if (hover.Index != PreviewHit && hover.Index != KeymapHitOpenFromSkills && hover.Index != KeymapHitOpenFromControls && (_view != View.Skills || hover.Tab < 0)) // on the SKILLS page a tab only changes on a click
 					_sel = hover.Tab >= 0 ? -1 : hover.Index;
 				if (hover.Col >= 0)
 					_col = hover.Col;
@@ -453,6 +485,16 @@ public partial class Menu : Control
 			if (hit.Index == PreviewHit && _view == View.Skills)
 			{
 				NextPreviewClip(Time.GetTicksMsec());
+				return;
+			}
+			if (hit.Index == KeymapHitOpenFromSkills && _view == View.Skills)
+			{
+				OpenKeymap(Picked.Kind == SkillTree.Kind.Skill ? Picked.Id : null);
+				return;
+			}
+			if (hit.Index == KeymapHitOpenFromControls && _view == View.Settings)
+			{
+				OpenKeymap();
 				return;
 			}
 			if (hit.Tab >= 0 && _view == View.Skills)
@@ -523,6 +565,9 @@ public partial class Menu : Control
 			case View.Skills:
 				DrawSkills(now);
 				break;
+			case View.Keymap:
+				DrawKeymap(now);
+				break;
 			case View.Loading:
 				DrawLoading(now);
 				break;
@@ -530,8 +575,8 @@ public partial class Menu : Control
 				DrawConfirm(now);
 				break;
 		}
-		// Over everything: a tracking band rolling down (not on settings or skills, to keep them easy to read) and scanlines.
-		if (_view is not (View.Settings or View.Skills) && Settings.Flashes)
+		// Over everything: a tracking band rolling down (not on settings, skills or keymap, to keep them easy to read) and scanlines.
+		if (_view is not (View.Settings or View.Skills or View.Keymap) && Settings.Flashes)
 			this.Band((int)(now / 38 % (H + 40)) - 20, now);
 		this.Lines();
 		if (_toast != null && now < _toastUntil)
@@ -972,7 +1017,18 @@ public partial class Menu : Control
 		Scrollbar(372, top, view, total, view, _scroll);
 		Line("BACK", KeyRows.Length, 34, 212);
 		if (_rebinding)
+		{
 			this.Text("A KEY OR MOUSE BUTTON  ESC CANCELS", 372, 211, SmallFont, 8, Dim, HorizontalAlignment.Right);
+		}
+		else
+		{
+			const float kmW = 104, kmH = 12;
+			float kmX = 196, kmY = 202;
+			this.R(kmX, kmY, kmW, kmH, KeyIdleFill);
+			this.Outline(kmX, kmY, kmW, kmH, Cyan);
+			this.Text("VISUAL KEYMAP", kmX + kmW / 2f, kmY + 9, SmallFont, 8, Cyan, HorizontalAlignment.Center);
+			_hits.Add((new Rect2(kmX, kmY, kmW, kmH), KeymapHitOpenFromControls, -1, -1));
+		}
 	}
 
 	// A key as a little white keycap; a mouse button as a mouse with that button lit.
@@ -980,7 +1036,7 @@ public partial class Menu : Control
 	{
 		if (key == "")
 			return;
-		if (key is "LMB" or "RMB")
+		if (key is "LMB" or "RMB" or "MMB")
 		{
 			float x = Mathf.Round(centerX) - 3;
 			float y = centerY - 5;
@@ -990,8 +1046,9 @@ public partial class Menu : Control
 			this.R(x + 6, y + 1, 1, 9, Colors.White);
 			this.R(x + 1, y + 1, 5, 9, Ink);
 			this.R(x + 1, y + 4, 5, 1, Colors.White);
-			this.R(x + 3, y + 1, 1, 3, Colors.White);
-			this.R(key == "RMB" ? x + 4 : x + 1, y + 1, 2, 3, Pink);
+			this.R(x + 3, y + 1, 1, 3, key == "MMB" ? Cyan : Colors.White);
+			if (key is "LMB" or "RMB")
+				this.R(key == "RMB" ? x + 4 : x + 1, y + 1, 2, 3, Pink);
 			return;
 		}
 		float keyWidth = Math.Max(11, Width(key, SmallFont, 8) + 6);
@@ -1017,6 +1074,9 @@ public partial class Menu : Control
 	{
 		InputEventMouseButton { ButtonIndex: MouseButton.Left } => "LMB",
 		InputEventMouseButton { ButtonIndex: MouseButton.Right } => "RMB",
+		InputEventMouseButton { ButtonIndex: MouseButton.Middle } => "MMB",
+		InputEventMouseButton { ButtonIndex: MouseButton.Xbutton1 } => "M4",
+		InputEventMouseButton { ButtonIndex: MouseButton.Xbutton2 } => "M5",
 		InputEventMouseButton mouse => "MOUSE " + (int)mouse.ButtonIndex,
 		InputEventKey keyEvent => OS.GetKeycodeString(keyEvent.PhysicalKeycode != Key.None ? keyEvent.PhysicalKeycode : keyEvent.Keycode).ToUpperInvariant().Replace("ESCAPE", "ESC"),
 		_ => "",

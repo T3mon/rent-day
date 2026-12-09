@@ -64,6 +64,7 @@ public partial class TestRunner : SceneTree
 		await AccessibilitySettingsWork();
 		await RainStaysOutdoors();
 		await SkillTreeSwitches();
+		await KeymapViewWorks();
 	}
 
 	private async Task Frames(int n)
@@ -971,6 +972,50 @@ public partial class TestRunner : SceneTree
 			level.Free();
 		}
 		main.Free();
+	}
+
+	private async Task KeymapViewWorks()
+	{
+		var problems = new List<string>();
+		// Derive required actions from the project's InputMap (excluding built-in ui_* except ui_cancel, and dev-only admin_panel)
+		var required = new HashSet<string> { "ui_cancel" };
+		foreach (StringName actionName in InputMap.GetActions())
+		{
+			string action = actionName.ToString();
+			if (action.StartsWith("ui_") || action == "admin_panel")
+				continue;
+			required.Add(action);
+		}
+		foreach (string action in required)
+		{
+			if (!Menu.KeyActions.Any(a => a.Action == action))
+				problems.Add($"KeyActions missing project action '{action}'");
+			if (!InputMap.HasAction(action))
+				problems.Add($"InputMap missing '{action}'");
+		}
+		int totalGroupRows = 0;
+		foreach (Menu.KeyGroup group in Menu.KeyGroups)
+			totalGroupRows += Menu.GroupActions(group.Id).Length;
+		if (totalGroupRows != Menu.KeyActions.Length)
+			problems.Add($"only {totalGroupRows} of {Menu.KeyActions.Length} KeyActions got a card row");
+		foreach (Menu.KeyAction action in Menu.KeyActions)
+		{
+			if (!Menu.KeyGroups.Any(g => g.Id == action.GroupId))
+				problems.Add($"KeyAction {action.Action} references unknown group {action.GroupId}");
+			if (string.IsNullOrWhiteSpace(Menu.Describe(action)))
+				problems.Add($"KeyAction {action.Action} has no description");
+		}
+
+		// Verify opening Menu directly on StartOnKeymap renders cleanly without errors
+		var menu = GD.Load<PackedScene>(Menu.ScenePath).Instantiate<Menu>();
+		menu.Paused = true;
+		menu.StartOnKeymap = true;
+		Root.AddChild(menu);
+		CurrentScene = menu;
+		await Frames(3);
+		menu.Free();
+
+		Check("visual keymap covers all actions and opens cleanly", problems);
 	}
 
 	private static IEnumerable<string> Shaders(string folder)

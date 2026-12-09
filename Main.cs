@@ -262,6 +262,11 @@ public partial class Main : Node2D
 			GetViewport().SetInputAsHandled();
 			OpenMenu(skills: true);
 		}
+		else if (e.IsActionPressed("keymap"))
+		{
+			GetViewport().SetInputAsHandled();
+			OpenMenu(keymap: true);
+		}
 		else if (e.IsActionPressed("next_song"))
 			Music.Skip(1);
 	}
@@ -273,13 +278,14 @@ public partial class Main : Node2D
 			OpenMenu();
 	}
 
-	private void OpenMenu(bool skills = false)
+	private void OpenMenu(bool skills = false, bool keymap = false)
 	{
 		if (SlowMotion.On)
 			SlowMotion.Set(1f); // the menu runs at full speed
 		var menu = MenuScene.Instantiate<Menu>();
 		menu.Paused = true;
 		menu.StartOnSkills = skills;
+		menu.StartOnKeymap = keymap;
 		GetNode("HUD").AddChild(menu);
 		GetTree().Paused = true;
 	}
