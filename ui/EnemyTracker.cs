@@ -17,7 +17,7 @@ public partial class EnemyTracker : Control
 	private const float EdgeMargin = 14f;
 	private const float OnScreenMargin = 10f;
 	private const float HudSafeX = 114f;     // keeps top-edge arrows clear of ability tiles, keycaps & NOW PLAYING
-	private const float HudSafeY = 44f;      // keeps left-edge arrows clear of the top-left HUD corner
+	private const float HudSafeY = 58f;      // keeps left-edge arrows clear of the top-left HUD corner & NOW PLAYING
 	private const float MergeRadius = 16f;   // off-screen arrows closer than this merge into one with a count
 	private const int ArrowCell = 11;
 	private const int ArrowDirs = 16;
