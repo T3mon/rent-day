@@ -483,6 +483,7 @@ public partial class Player : Character
 		if (IsDead || PingWait > 0f || PingUp)
 			return false;
 		PingLeft = PingTime;
+		PingPulse.Spawn(this, GlobalPosition);
 		_pingSound.PitchScale = (float)GD.RandRange(0.98, 1.03);
 		_pingSound.Play();
 		return true;

@@ -6,16 +6,34 @@ namespace RentDay;
 
 // HUD overlay for the two enemy-tracking skills:
 // - LAST ONE (passive): highlights the single surviving enemy on the floor with hot-pink brackets and a
-//   small directional arrow (at the screen edge when off-screen, or bobbing above him when on-screen).
-// - PING (active, X): emits a brief cyan pulse ring and points cyan arrows / target markers to every
-//   living enemy on the floor for a very short window.
+//   small directional arrow (16-direction pixel-art strip at the screen edge when off-screen, or bobbing
+//   above him when on-screen).
+// - PING (active, X): points cyan pixel-art edge arrows (merged with a count badge when enemies cluster
+//   in the same direction, and kept clear of the top-left HUD corner) and on-screen markers to every
+//   living enemy for a very short window. The expanding sonar ring itself is a world-space pixel-art
+//   animation (effects/PingPulse.cs).
 public partial class EnemyTracker : Control
 {
 	private const float EdgeMargin = 14f;
 	private const float OnScreenMargin = 10f;
+	private const float HudSafeX = 114f;     // keeps top-edge arrows clear of ability tiles, keycaps & NOW PLAYING
+	private const float HudSafeY = 44f;      // keeps left-edge arrows clear of the top-left HUD corner
+	private const float MergeRadius = 16f;   // off-screen arrows closer than this merge into one with a count
+	private const int ArrowCell = 11;
+	private const int ArrowDirs = 16;
+
+	private static readonly Texture2D ArrowStrip = GD.Load<Texture2D>("res://art/icons/tracker_arrows.png");
+
+	private struct EdgeCluster
+	{
+		public Vector2 PosSum;
+		public Vector2 DirSum;
+		public int Count;
+	}
 
 	private Player _player;
 	private readonly List<Enemy> _alive = new();
+	private readonly List<EdgeCluster> _clusters = new();
 
 	public int LastOneTargetCount { get; private set; }
 	public int PingArrowCount { get; private set; }
@@ -64,75 +82,101 @@ public partial class EnemyTracker : Control
 		bool showLastOne = _alive.Count == 1 && SkillTree.Has("last_one");
 		bool showPing = _player.PingUp;
 
-		// Expanding cyan sonar ring from the player when Ping fires.
 		if (showPing)
 		{
 			float total = Mathf.Max(0.01f, _player.PingTime);
 			float progress = 1f - (_player.PingLeft / total);
 			float pingAlpha = Mathf.Clamp(progress / 0.08f, 0f, 1f) * Mathf.Clamp((1f - progress) / 0.28f, 0f, 1f);
 
-			if (progress < 0.42f)
-			{
-				float ringT = Ease(progress / 0.42f);
-				float radius = Mathf.Lerp(8f, 76f, ringT);
-				float ringAlpha = (1f - ringT) * (Settings.Flashes ? 0.85f : 0.55f);
-				DrawPixelRing(playerScreen, radius, Cyan with { A = ringAlpha });
-			}
-
+			_clusters.Clear();
 			for (int i = 0; i < _alive.Count; i++)
 			{
-				Enemy enemy = _alive[i];
 				if (showLastOne && i == 0)
 					continue; // Last One's pink highlight draws cleanly without overlapping Ping's cyan marker
-				Vector2 targetScreen = canvas * enemy.GlobalPosition;
-				DrawTracker(playerScreen, targetScreen, Cyan, pingAlpha, highlight: false, now: now);
+				Vector2 targetScreen = canvas * _alive[i].GlobalPosition;
+				if (IsOnScreen(targetScreen))
+				{
+					DrawOnScreenMarker(targetScreen, Cyan, pingAlpha, highlight: false, now: now);
+				}
+				else
+				{
+					Vector2 dir = Direction(playerScreen, targetScreen);
+					Vector2 edge = ProjectToEdge(playerScreen, dir);
+					AddToCluster(edge, dir);
+				}
+			}
+
+			for (int i = 0; i < _clusters.Count; i++)
+			{
+				EdgeCluster c = _clusters[i];
+				Vector2 avgPos = KeepOutOfHud(new Vector2(Mathf.Round(c.PosSum.X / c.Count), Mathf.Round(c.PosSum.Y / c.Count)));
+				Vector2 avgDir = c.DirSum.LengthSquared() > 0.0001f ? c.DirSum.Normalized() : Vector2.Right;
+				DrawPixelEdgeArrow(avgPos, avgDir.Angle(), row: 0, pingAlpha, c.Count, Cyan);
 			}
 		}
 
-		// Last One passive: hot-pink highlight brackets + small directional arrow.
+		// Last One passive: hot-pink highlight brackets + small directional pixel-art arrow.
 		if (showLastOne)
 		{
 			Vector2 targetScreen = canvas * _alive[0].GlobalPosition;
-			DrawTracker(playerScreen, targetScreen, Pink, 1f, highlight: true, now: now);
-		}
-	}
-
-	private void DrawTracker(Vector2 from, Vector2 target, Color color, float alpha, bool highlight, ulong now)
-	{
-		bool onScreen = target.X >= OnScreenMargin && target.X <= W - OnScreenMargin
-			&& target.Y >= OnScreenMargin && target.Y <= H - OnScreenMargin;
-
-		if (onScreen)
-		{
-			float bob = Settings.Flashes ? Mathf.Round(Mathf.Sin(now / 140f) * 1.5f) : 0f;
-			Vector2 pos = new(Mathf.Round(target.X), Mathf.Round(target.Y));
-
-			if (highlight)
+			if (IsOnScreen(targetScreen))
 			{
-				// Pulsing hot-pink corner brackets highlighting the last enemy alive.
-				float expand = Settings.Flashes ? Mathf.Round(Mathf.Sin(now / 180f)) : 0f;
-				float half = 10f + expand;
-				DrawCornerBrackets(pos, half, 4f, color with { A = alpha });
-				// Small downward pointer arrow right above the highlight.
-				DrawDownArrow(pos + new Vector2(0f, -half - 6f + bob), color with { A = alpha });
+				DrawOnScreenMarker(targetScreen, Pink, 1f, highlight: true, now: now);
 			}
 			else
 			{
-				// Compact cyan target brackets + tiny downward pip for Ping's on-screen enemies (reads through walls).
-				DrawCornerBrackets(pos, 7f, 3f, color with { A = alpha * 0.9f });
-				DrawDownArrow(pos + new Vector2(0f, -12f + bob), color with { A = alpha });
+				Vector2 dir = Direction(playerScreen, targetScreen);
+				Vector2 edge = ProjectToEdge(playerScreen, dir);
+				DrawPixelEdgeArrow(edge, dir.Angle(), row: 1, 1f, 1, Pink);
 			}
+		}
+	}
+
+	private static bool IsOnScreen(Vector2 pos) =>
+		pos.X >= OnScreenMargin && pos.X <= W - OnScreenMargin
+		&& pos.Y >= OnScreenMargin && pos.Y <= H - OnScreenMargin;
+
+	private static Vector2 Direction(Vector2 from, Vector2 to)
+	{
+		Vector2 d = to - from;
+		return d.LengthSquared() < 0.01f ? Vector2.Right : d.Normalized();
+	}
+
+	private void AddToCluster(Vector2 edge, Vector2 dir)
+	{
+		float mergeSq = MergeRadius * MergeRadius;
+		for (int i = 0; i < _clusters.Count; i++)
+		{
+			EdgeCluster c = _clusters[i];
+			Vector2 center = c.PosSum / c.Count;
+			if (center.DistanceSquaredTo(edge) <= mergeSq)
+			{
+				c.PosSum += edge;
+				c.DirSum += dir;
+				c.Count++;
+				_clusters[i] = c;
+				return;
+			}
+		}
+		_clusters.Add(new EdgeCluster { PosSum = edge, DirSum = dir, Count = 1 });
+	}
+
+	private void DrawOnScreenMarker(Vector2 target, Color color, float alpha, bool highlight, ulong now)
+	{
+		float bob = Settings.Flashes ? Mathf.Round(Mathf.Sin(now / 140f) * 1.5f) : 0f;
+		Vector2 pos = new(Mathf.Round(target.X), Mathf.Round(target.Y));
+
+		if (highlight)
+		{
+			float expand = Settings.Flashes ? Mathf.Round(Mathf.Sin(now / 180f)) : 0f;
+			float half = 10f + expand;
+			DrawCornerBrackets(pos, half, 4f, color with { A = alpha });
+			DrawDownArrow(pos + new Vector2(0f, -half - 6f + bob), color with { A = alpha });
 		}
 		else
 		{
-			// Off-screen enemy: small rotated pixel arrow pinned cleanly to the viewport edge.
-			Vector2 dir = target - from;
-			if (dir.LengthSquared() < 0.01f)
-				dir = Vector2.Right;
-			dir = dir.Normalized();
-
-			Vector2 edge = ProjectToEdge(from, dir);
-			DrawEdgeArrow(edge, dir.Angle(), color with { A = alpha }, highlight);
+			DrawCornerBrackets(pos, 7f, 3f, color with { A = alpha * 0.9f });
+			DrawDownArrow(pos + new Vector2(0f, -12f + bob), color with { A = alpha });
 		}
 	}
 
@@ -152,7 +196,19 @@ public partial class EnemyTracker : Control
 		else if (dir.Y < -0.0001f) ty = (minY - cy) / dir.Y;
 
 		float dist = Mathf.Min(tx, ty);
-		return new Vector2(Mathf.Round(cx + dir.X * dist), Mathf.Round(cy + dir.Y * dist));
+		Vector2 edge = new(Mathf.Round(cx + dir.X * dist), Mathf.Round(cy + dir.Y * dist));
+		return KeepOutOfHud(edge);
+	}
+
+	// Slides arrows out of the top-left HUD corner so they never overlap ability tiles, keycaps, or NOW PLAYING.
+	private static Vector2 KeepOutOfHud(Vector2 edge)
+	{
+		if (edge.X >= HudSafeX || edge.Y >= HudSafeY)
+			return edge;
+		// Slide along whichever edge the arrow sits on (top edge slides right; left edge slides down).
+		if (edge.Y <= EdgeMargin + 2f)
+			return new Vector2(HudSafeX, edge.Y);
+		return new Vector2(edge.X, HudSafeY);
 	}
 
 	private void DrawCornerBrackets(Vector2 center, float half, float arm, Color color)
@@ -189,55 +245,37 @@ public partial class EnemyTracker : Control
 		Color outline = Ink with { A = color.A * 0.9f };
 		float x = Mathf.Round(tip.X);
 		float y = Mathf.Round(tip.Y);
-		// Ink backing
 		this.R(x - 4f, y - 4f, 9f, 2f, outline);
 		this.R(x - 3f, y - 2f, 7f, 1f, outline);
 		this.R(x - 2f, y - 1f, 5f, 1f, outline);
 		this.R(x - 1f, y, 3f, 2f, outline);
-		// Filled small downward triangle
 		this.R(x - 3f, y - 3f, 7f, 1f, color);
 		this.R(x - 2f, y - 2f, 5f, 1f, color);
 		this.R(x - 1f, y - 1f, 3f, 1f, color);
 		this.R(x, y, 1f, 1f, Colors.White with { A = color.A });
 	}
 
-	private void DrawEdgeArrow(Vector2 pos, float angle, Color color, bool emphasized)
+	// Draws one of the 16 pre-rendered pixel-art arrows at whole-pixel coordinates with zero rotation.
+	private void DrawPixelEdgeArrow(Vector2 pos, float angle, int row, float alpha, int count, Color accent)
 	{
-		DrawSetTransform(pos, angle, Vector2.One);
-		Color outline = Ink with { A = color.A * 0.92f };
-		float s = emphasized ? 1.15f : 1f;
+		int dirIdx = ((int)Mathf.Round(angle / (Mathf.Tau / ArrowDirs)) % ArrowDirs + ArrowDirs) % ArrowDirs;
+		float left = Mathf.Round(pos.X - ArrowCell * 0.5f);
+		float top = Mathf.Round(pos.Y - ArrowCell * 0.5f);
+		var dst = new Rect2(left, top, ArrowCell, ArrowCell);
+		var src = new Rect2(dirIdx * ArrowCell, row * ArrowCell, ArrowCell, ArrowCell);
+		DrawTextureRectRegion(ArrowStrip, dst, src, new Color(1f, 1f, 1f, alpha));
 
-		Vector2[] outer =
+		if (count > 1)
 		{
-			new(6f * s, 0f),
-			new(-4f * s, -5f * s),
-			new(-2f * s, 0f),
-			new(-4f * s, 5f * s),
-		};
-		Vector2[] inner =
-		{
-			new(4.5f * s, 0f),
-			new(-3f * s, -3.5f * s),
-			new(-1.5f * s, 0f),
-			new(-3f * s, 3.5f * s),
-		};
-
-		DrawColoredPolygon(outer, outline);
-		DrawColoredPolygon(inner, color);
-		// Crisp white tip glint
-		this.R(Mathf.Round(2f * s), -0.5f, 2f, 1f, Colors.White with { A = color.A });
-		DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
-	}
-
-	private void DrawPixelRing(Vector2 center, float radius, Color color)
-	{
-		int steps = Mathf.Clamp((int)(radius * 1.4f), 20, 72);
-		for (int i = 0; i < steps; i++)
-		{
-			float a = i * Mathf.Tau / steps;
-			float px = Mathf.Round(center.X + Mathf.Cos(a) * radius);
-			float py = Mathf.Round(center.Y + Mathf.Sin(a) * radius);
-			this.R(px, py, 1f, 1f, color);
+			// Tuck the count badge slightly inward from the viewport edge so it never clips.
+			string label = count.ToString();
+			float w = Mathf.Round(Width(label, SmallFont, 8)) + 4f;
+			float bx = pos.X > W - 32f ? left - w - 1f : pos.X < 32f ? left + ArrowCell + 1f : Mathf.Round(pos.X - w * 0.5f);
+			float by = pos.Y <= EdgeMargin + 4f ? top + ArrowCell + 1f
+				: pos.Y >= H - EdgeMargin - 4f ? top - 10f
+				: Mathf.Round(pos.Y - 4f);
+			this.R(bx, by, w, 9f, Ink with { A = 0.88f * alpha });
+			this.Text(label, bx + w * 0.5f, by + 7f, SmallFont, 8, accent with { A = alpha }, HorizontalAlignment.Center);
 		}
 	}
 }
