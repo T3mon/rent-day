@@ -443,6 +443,8 @@ public partial class Menu : Control
 				AcceptEvent();
 				if (kmButton.ButtonIndex == MouseButton.Right)
 					Back();
+				else if (kmButton.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+					HandleKeymapScroll(kmButton.Position, kmButton.ButtonIndex == MouseButton.WheelDown ? 1 : -1);
 				else if (kmButton.ButtonIndex == MouseButton.Left && HitAt(kmButton.Position) is { } kmHit)
 					HandleKeymapClick(kmHit.Index);
 			}
@@ -1021,7 +1023,7 @@ public partial class Menu : Control
 		else
 		{
 			const float kmW = 104, kmH = 12;
-			float kmX = 250, kmY = 202;
+			float kmX = 196, kmY = 202;
 			this.R(kmX, kmY, kmW, kmH, KeyIdleFill);
 			this.Outline(kmX, kmY, kmW, kmH, Cyan);
 			this.Text("VISUAL KEYMAP", kmX + kmW / 2f, kmY + 9, SmallFont, 8, Cyan, HorizontalAlignment.Center);
@@ -1044,7 +1046,7 @@ public partial class Menu : Control
 			this.R(x + 6, y + 1, 1, 9, Colors.White);
 			this.R(x + 1, y + 1, 5, 9, Ink);
 			this.R(x + 1, y + 4, 5, 1, Colors.White);
-			this.R(x + 3, y + 1, 1, 3, key == "MMB" ? KeyGold : Colors.White);
+			this.R(x + 3, y + 1, 1, 3, key == "MMB" ? Cyan : Colors.White);
 			if (key is "LMB" or "RMB")
 				this.R(key == "RMB" ? x + 4 : x + 1, y + 1, 2, 3, Pink);
 			return;
