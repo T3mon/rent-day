@@ -37,6 +37,22 @@ OWN = {
 ..............
 ..............
 """,
+    'ping': """
+..............
+....CCCCCC....
+..CC......CC..
+..C..SSSS..C..
+.C..S....S..C.
+.C.S..WW..S.C.
+.C.S.WWWW.S.C.
+.C.S..WW..S.C.
+.C..S....S..C.
+..C..SSSS..C..
+..CC....P.CC..
+....CCC.PP....
+........P.....
+..............
+""",
     'door_kill': """
 ..............
 ..SSSSSS......
@@ -123,6 +139,7 @@ UPGRADES = {  # node id: (skill icon, mark)
     'long_decoy': ('decoy', 'longer'), 'booby_trap': ('decoy', 'trap'), 'vanish': ('decoy', 'hidden'),
     'long_barrier': ('barrier', 'longer'), 'reflect': ('barrier', 'reflect'),
     'big_meter': ('slow_motion', 'bigger'), 'kill_refill': ('slow_motion', 'refill'),
+    'long_ping': ('ping', 'longer'), 'quick_ping': ('ping', 'faster'),
 }
 
 CLEAR = (0, 0, 0, 0)

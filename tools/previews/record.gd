@@ -16,6 +16,7 @@ var _clips := [
 	"decoy_1", "decoy_2", "decoy_3",
 	"slow_motion_1", "slow_motion_2",
 	"door_kill_1", "lethal_fists_1",
+	"last_one_1", "last_one_2", "ping_1", "ping_2",
 ]
 var _clip_index := -1
 var _tick := 0
@@ -45,7 +46,7 @@ func _initialize() -> void:
 	_start_next_clip()
 
 func _release_all() -> void:
-	for act in ["move_left", "move_right", "move_up", "move_down", "dash", "barrier", "blink", "decoy", "slow_motion", "shoot"]:
+	for act in ["move_left", "move_right", "move_up", "move_down", "dash", "barrier", "blink", "decoy", "ping", "slow_motion", "shoot"]:
 		if Input.is_action_pressed(act):
 			Input.action_release(act)
 
@@ -89,7 +90,13 @@ func _start_next_clip() -> void:
 func _setup_stage(clip: String) -> void:
 	var hud = _main.get_node_or_null("HUD")
 	if hud:
-		hud.visible = false
+		if clip.begins_with("last_one_") or clip.begins_with("ping_"):
+			hud.visible = true
+			for child in hud.get_children():
+				if child.name != "EnemyTracker":
+					child.visible = false
+		else:
+			hud.visible = false
 	_player = get_first_node_in_group("player")
 	_cam = _player.get_node_or_null("Camera") if _player else null
 	if _cam:
@@ -176,6 +183,38 @@ func _setup_stage(clip: String) -> void:
 			_enemy = _spawn_enemy(Vector2(416.0, 388.0), 180.0)
 			_spawn_enemy(Vector2(452.0, 376.0), 180.0)
 			_spawn_enemy(Vector2(486.0, 390.0), 180.0)
+		"last_one_1":
+			# Single surviving guard highlighted with hot-pink brackets + bobbing pointer arrow
+			get_root().get_node("Settings").call("EnablePreviewPassive", "last_one")
+			_cam_target = Vector2(432.0, 390.0)
+			_player.global_position = Vector2(394.0, 392.0)
+			_warp_world(Vector2(468.0, 392.0))
+			_enemy = _spawn_enemy(Vector2(468.0, 392.0), 0.0)
+		"last_one_2":
+			# Single surviving guard completely off-screen to the right; hot-pink edge arrow guides the player toward him
+			get_root().get_node("Settings").call("EnablePreviewPassive", "last_one")
+			_cam_target = Vector2(314.0, 390.0)
+			_player.global_position = Vector2(416.0, 390.0)
+			_warp_world(Vector2(500.0, 390.0))
+			_enemy = _spawn_enemy(Vector2(760.0, 390.0), 180.0)
+		"ping_1":
+			# Player pulses Ping in the room: expanding cyan ring + markers on all 3 living guards
+			get_root().get_node("Settings").call("EnablePreviewPassive", "ping")
+			_cam_target = Vector2(430.0, 390.0)
+			_player.global_position = Vector2(430.0, 392.0)
+			_warp_world(Vector2(470.0, 386.0))
+			_enemy = _spawn_enemy(Vector2(386.0, 384.0), 180.0)
+			_spawn_enemy(Vector2(474.0, 382.0), 0.0)
+			_spawn_enemy(Vector2(464.0, 408.0), 90.0)
+		"ping_2":
+			# Player pulses Ping with 3 guards completely off-screen; cyan edge arrows point toward every unseen enemy
+			get_root().get_node("Settings").call("EnablePreviewPassive", "ping")
+			_cam_target = Vector2(314.0, 390.0)
+			_player.global_position = Vector2(416.0, 390.0)
+			_warp_world(Vector2(500.0, 390.0))
+			_enemy = _spawn_enemy(Vector2(720.0, 300.0), 180.0)
+			_spawn_enemy(Vector2(720.0, 390.0), 180.0)
+			_spawn_enemy(Vector2(720.0, 480.0), 180.0)
 
 	_cam_offset = _cam_target - _player.global_position if _player else Vector2.ZERO
 	if _cam:
@@ -213,7 +252,7 @@ func _capture_frame(clip: String) -> void:
 	var full: Image = root.get_texture().get_image()
 	if full.get_width() != 400 or full.get_height() != 225:
 		full.resize(400, 225, Image.INTERPOLATE_NEAREST)
-	var cx: int = 200 - int(CROP_W / 2)
+	var cx: int = 400 - CROP_W if (clip == "last_one_2" or clip == "ping_2") else 200 - int(CROP_W / 2)
 	var cy: int = 112 - int(CROP_H / 2)
 	var crop: Image = full.get_region(Rect2i(cx, cy, CROP_W, CROP_H))
 	crop.save_png(OUT_DIR.path_join(clip).path_join("%03d.png" % _saved))
@@ -392,6 +431,34 @@ func _process(_delta: float) -> bool:
 			elif t == 58:
 				Input.action_release("shoot")
 				Input.action_release("move_right")
+		"last_one_1":
+			total_ticks = 76
+			_warp_world(Vector2(468.0, 392.0))
+			if t == 16:
+				Input.action_press("move_right")
+			elif t == 38:
+				Input.action_release("move_right")
+		"last_one_2":
+			total_ticks = 76
+			_warp_world(Vector2(500.0, 390.0))
+			if t == 14:
+				Input.action_press("move_right")
+			elif t == 36:
+				Input.action_release("move_right")
+		"ping_1":
+			total_ticks = 92
+			_warp_world(Vector2(470.0, 386.0))
+			if t == 8:
+				Input.action_press("ping")
+			elif t == 10:
+				Input.action_release("ping")
+		"ping_2":
+			total_ticks = 92
+			_warp_world(Vector2(500.0, 390.0))
+			if t == 8:
+				Input.action_press("ping")
+			elif t == 10:
+				Input.action_release("ping")
 
 	if t % FRAME_STEP == 0:
 		_capture_frame(clip)
