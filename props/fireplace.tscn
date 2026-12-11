@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://props/fireplace_frames.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://props/glow.tres" id="glow_tex"]
+[ext_resource type="Script" path="res://props/Prop.cs" id="p_script"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_a"]
+size = Vector2(44, 16)
+
+[node name="Fireplace" type="StaticBody2D"]
+script = ExtResource("p_script")
+FrameTime = 0.09
+FrameLight = Array[Color]([Color(1.000, 0.620, 0.320, 0.8), Color(1.000, 0.620, 0.320, 0.93), Color(1.000, 0.620, 0.320, 0.77), Color(1.000, 0.620, 0.320, 0.8), Color(1.000, 0.620, 0.320, 0.64), Color(1.000, 0.620, 0.320, 0.96), Color(1.000, 0.620, 0.320, 0.8), Color(1.000, 0.620, 0.320, 0.83), Color(1.000, 0.620, 0.320, 0.66), Color(1.000, 0.620, 0.320, 0.81), Color(1.000, 0.620, 0.320, 0.93), Color(1.000, 0.620, 0.320, 0.77)])
+LightStep = 1
+Height = 6.0
+collision_layer = 16
+collision_mask = 0
+
+[node name="Shadow" type="Sprite2D" parent="."]
+self_modulate = Color(0, 0, 0, 0.5)
+position = Vector2(2, 2)
+texture = ExtResource("1_tex")
+hframes = 12
+
+[node name="Sprite" type="Sprite2D" parent="."]
+texture = ExtResource("1_tex")
+hframes = 12
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_a")
+
+[node name="Glow" type="PointLight2D" parent="."]
+position = Vector2(0, 8)
+color = Color(1.000, 0.620, 0.320, 1.0)
+energy = 1.6
+shadow_enabled = true
+texture = ExtResource("glow_tex")
+texture_scale = 2.3

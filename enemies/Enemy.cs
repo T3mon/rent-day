@@ -81,6 +81,7 @@ public partial class Enemy : Character
 	private AudioStreamPlayer2D _wallSound;
 	private StringName _poseName;   // Pose's animation ("smoke"...); null = none
 	private bool _alerted;          // knows you're around
+	private readonly ulong _born = Engine.GetPhysicsFrames(); // walls only block sight from the 2nd physics frame of a level
 	private bool _seesYou;
 	private float _reactionLeft = -1f; // counting down to his first shot; below zero = not counting yet
 	private float _lookLeft = -1f;  // calm: seconds to his next look around (below zero at the start: a random first look)
@@ -755,7 +756,7 @@ public partial class Enemy : Character
 	// is right in this enemy's face and much closer.
 	private Node2D FindVisibleTarget()
 	{
-		if (!DevSettings.Current.EnemiesSeeYou)
+		if (!DevSettings.Current.EnemiesSeeYou || Engine.GetPhysicsFrames() < _born + 2)
 			return null;
 
 		float sight = EffectiveSightRange;

@@ -1,7 +1,8 @@
 """Draws the props that move, as frame strips side by side (props/<name>_frames.png), in the same style as
 build.py: the aquarium (fish swim, bubbles rise, the surface shimmers), the TV (its picture changes colour
 with a burst of static between), the jukebox (its lights chase round), the arcade machine (its attract
-screen scrolls) and the floor lamp (on, dim, off: Prop.Flicker picks them for a dying bulb).
+screen scrolls), the floor lamp (on, dim, off: Prop.Flicker picks them for a dying bulb), the hot tub,
+server racks, the vending machine, the DJ booth, speakers and the fireplace.
 Each prop's scene says how many frames (Sprite hframes) and its light per frame (Prop.FrameLight).
 
     uv run --with pillow python tools/props/animated.py            all of them
@@ -159,12 +160,141 @@ def floor_lamp(f):
     return p
 
 
+def hot_tub(f, n=24):
+    """A round hot tub in a tiled surround, 24 frames that loop: bubbles boil up and pop in rings,
+    the lit water's ripples run outward."""
+    p = P(40, 40, 3)
+    p.box(0, 0, 40, 40, CH[1], CH[0], CH[3])                                # the tiled surround
+    for k in range(4, 37, 6):
+        p.line(k, 1, k, 38, CH[2]); p.line(1, k, 38, k, CH[2])
+    p.disc(20, 20, 16.5, INK); p.disc(20, 20, 15.5, CH[3])                  # its rim
+    p.disc(20, 20, 14, CY4); p.disc(20, 20, 12, CY3); p.disc(20, 20, 7, C('#3fc8dc'))
+    for r0 in (0, 8):                                                       # ripples run out from the jets
+        r = 3 + ((f * 0.5 + r0) % 12)
+        p.ring(20, 20, r, mix(CY2, CY3, (r - 3) / 12))
+    for k in range(9):                                                      # bubbles rise and pop
+        a = k * 2.4
+        ph = (f + k * 5) % 12
+        rr = 4 + (k * 37 % 9)
+        x, y = 20 + rr * math.cos(a), 20 + rr * math.sin(a)
+        if ph < 6:
+            p.set(x, y, WHT if ph > 3 else CY2)
+        elif ph < 8:
+            p.ring(x, y, 1.2, CY2)
+    for a in range(4):                                                      # the jets' lights
+        x, y = 20 + 14.6 * math.cos(a * math.pi / 2 + 0.78), 20 + 14.6 * math.sin(a * math.pi / 2 + 0.78)
+        p.set(x, y, WHT if (f // 3 + a) % 4 == 0 else CY1)
+    p.glow([CY1, C('#3fc8dc')], 2, 70)
+    return p
+
+
+def server_rack(f, n=16):
+    """Two server cabinets side by side, seen from above, their fronts facing down: rows of lights that
+    blink on their own rhythms, 16 frames that loop."""
+    p = P(32, 14, 2)
+    for x0 in (0, 16):
+        p.box(x0, 0, 16, 14, D1, D2, INK)
+        for y in range(2, 10, 2):
+            p.line(x0 + 2, y, x0 + 13, y, D0)                               # the vents on top
+        p.rect(x0 + 1, 11, 14, 2, D0)                                       # the front edge
+        for k in range(6):
+            x = x0 + 2 + k * 2
+            on = ((k * 5 + x0 + f * (1 + k % 3)) % 7) < 3
+            p.set(x, 11, (CY1, HP1, YEL)[k % 3] if on else D3)
+            p.set(x + 1, 12, CY1 if (f + k + x0) % 4 == 0 else D2)
+    p.glow([CY1, HP1, YEL], 1.5, 80)
+    return p
+
+
+def vending_machine(f, n=8):
+    """A drinks machine against the wall, seen from above: its lit front (facing down) hums and the
+    selection light runs along it, 8 frames."""
+    p = P(24, 14, 3)
+    p.box(0, 0, 24, 14, D2, D3, INK)
+    p.rect(2, 2, 20, 6, D1); p.rect(3, 3, 18, 1, D3)                        # the top
+    p.grad(1, 9, 22, 4, [mix(HP1, WHT, 0.4), HP1, HP3])                     # the lit front
+    for k in range(6):
+        x = 2 + k * 3 + 1
+        p.set(x, 11, YEL if k == f % 6 else (CY1, WHT, YEL)[k % 3] if f % 2 else mix(WHT, HP2, 0.5))
+    if f % 8 < 7:
+        p.rect(18, 9, 3, 1, WHT)                                            # the coin slot's light, a blink
+    p.glow([HP1, mix(HP1, WHT, 0.4)], 2, 95)
+    return p
+
+
+def dj_booth(f, n=8):
+    """A DJ desk facing down into the room: two decks with records turning, a mixer whose meters jump,
+    and a light bar that chases, 8 frames."""
+    p = P(52, 18, 3)
+    p.box(0, 4, 52, 14, D1, D3, INK)                                        # the desk
+    for k in range(52):                                                     # the light bar along its front
+        p.set(k, 16, NEON[(k // 4 + f) % len(NEON)] if 0 < k < 51 else INK)
+    for cx in (11, 41):                                                     # the decks
+        p.box(cx - 8, 5, 16, 10, CH[3], CH[2], INK)
+        p.disc(cx, 10, 4.5, INK); p.ring(cx, 10, 3.5, D3); p.disc(cx, 10, 1.2, HP1)
+        a = (f / n) * 2 * math.pi * (1 if cx < 30 else -1)
+        p.set(cx + 3 * math.cos(a), 10 + 3 * math.sin(a), CH[1])            # a mark on the record turning
+        p.line(cx + 6, 6, cx + 4, 11, CH[1])                                # the tone arm
+    p.box(21, 5, 10, 10, D0, D2, INK)                                       # the mixer
+    for k, x in enumerate((23, 25, 27, 29)):
+        h = (2, 5, 3, 6, 4, 1, 5, 3)[(f + k * 3) % 8]
+        for y in range(h):
+            p.set(x, 13 - y, YEL if y > 3 else (HP1 if y > 1 else CY1))
+    p.rect(14, 0, 24, 4, D0); p.frame(14, 0, 24, 4)                         # a laptop behind
+    p.rect(16, 1, 20, 2, mix(CY1, D0, 0.4 if f % 4 else 0.2))
+    p.glow(NEON, 1.5, 85)
+    return p
+
+
+def speaker(f, n=4):
+    """A big speaker facing up, its cone pumping to the beat, 4 frames."""
+    p = P(18, 18, 2)
+    p.box(0, 0, 18, 18, D1, D2, INK)
+    r = (6.5, 7.2, 6.8, 6.3)[f]
+    p.disc(9, 9, 7.6, INK); p.disc(9, 9, r, D3); p.ring(9, 9, r, CH[3])
+    p.disc(9, 9, r * 0.55, D2); p.disc(9, 9, 2, CH[3] if f == 1 else D4)
+    for x, y in ((2, 2), (15, 2), (2, 15), (15, 15)):
+        p.set(x, y, CH[3])
+    p.rect(2, 16, 14, 1, MG if f == 1 else MG2)                             # its rim light, flashing on the beat
+    return p
+
+
+FIRE = [C('#fff0b0'), C('#ffd060'), C('#ff9a3a'), C('#e8502a'), C('#8a1e1e')]
+
+def fireplace(f, n=12):
+    """A stone fireplace in the wall, the fire facing down into the room: flames lick and the embers
+    glow, 12 frames that loop."""
+    p = P(44, 16, 3)
+    p.box(0, 0, 44, 16, CON1, C('#6a6276'), INK)                            # the stone surround
+    for x in range(4, 44, 8):
+        p.line(x, 1, x, 4, CON2)
+    p.rect(8, 4, 28, 11, INK)                                               # the firebox
+    p.grad(9, 5, 26, 10, [C('#2a0f14'), C('#5a1a16'), C('#a8381c')])
+    p.rect(11, 12, 22, 2, WD0); p.rect(13, 11, 18, 1, WD1)                  # the logs
+    for k in range(13):                                                     # flames, each on its own rhythm
+        x = 11 + k * 1.7
+        h = 3 + 3 * (0.5 + 0.5 * math.sin(2 * math.pi * (f / n * (1 + k % 3) + k * 0.37)))
+        for y in range(int(h)):
+            p.set(x, 11 - y, FIRE[min(4, int(y * 5 / max(h, 1)))] if y else FIRE[0])
+    for k in range(5):                                                      # embers
+        p.set(13 + k * 4, 13, FIRE[1] if (f + k) % 3 else FIRE[3])
+    p.rect(6, 15, 32, 1, C('#6a6276'))                                      # the hearth's edge
+    p.glow(FIRE[:3], 2.5, 110)
+    return p
+
+
 PROPS = {
     'aquarium': (aquarium, 72),
     'tv': (tv, 12 * len(TV_PICTURES)),
     'jukebox': (jukebox, 8),
     'arcade': (arcade, 8),
     'floor_lamp': (floor_lamp, 3),
+    'hot_tub': (hot_tub, 24),
+    'server_rack': (server_rack, 16),
+    'vending_machine': (vending_machine, 8),
+    'dj_booth': (dj_booth, 8),
+    'speaker': (speaker, 4),
+    'fireplace': (fireplace, 12),
 }
 
 if __name__ == '__main__':

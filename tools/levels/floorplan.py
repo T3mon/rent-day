@@ -480,7 +480,33 @@ class Floor:
             d = min((math.hypot(e['x'] - f['x'], e['y'] - f['y']) for f in self.enemies if f is not e), default=1e9)
             if d > 110:
                 P.append(f'enemy {k + 1} ({e["kind"]}, {self.room_at(e["x"], e["y"])}) stands alone ({d:.0f} px to the next)')
+        # nobody sees you arrive: walls or shut doors between the start and every enemy in sight range
+        # (walkers from anywhere a step around where they stand), so the first move is the player's
+        for k, e in enumerate(self.enemies):
+            spots = [(e['x'], e['y'])] + ([(e['x'] + 40 * math.cos(t * math.pi / 4), e['y'] + 40 * math.sin(t * math.pi / 4))
+                                           for t in range(8)] if e['act'] != 'static' else [])
+            if any(self.sees(sp, self.player, SIGHT + 20) for sp in spots):
+                P.append(f'enemy {k + 1} ({e["kind"]}, {self.room_at(e["x"], e["y"])}) can see the player arrive')
+        # and nobody walks (or runs, dogs) in the rooms next to where you arrive: they would push the door open
+        here = self.owner.get((int(self.player[0]) // C, int(self.player[1]) // C))
+        if here is not None:
+            beside = {j for pair in self.links if here in pair for j in pair} - {here}
+            for k, e in enumerate(self.enemies):
+                if e['act'] != 'static' and self.owner.get((int(e['x']) // C, int(e['y']) // C)) in beside | {here}:
+                    P.append(f'enemy {k + 1} ({e["kind"]}, {self.room_at(e["x"], e["y"])}) walks next to where you arrive')
         return P
+
+    def sees(self, a, b, reach):
+        """A clear line from a to b no longer than reach: walls and doors block it, glass and doorways don't."""
+        d = math.hypot(b[0] - a[0], b[1] - a[1])
+        if d > reach:
+            return False
+        for k in range(1, int(d / 2) + 1):
+            t = k * 2 / d
+            c = (int(a[0] + (b[0] - a[0]) * t) // C, int(a[1] + (b[1] - a[1]) * t) // C)
+            if c in self.walls or self.opening.get(c) == 'door':
+                return False
+        return True
 
     def nearest_open(self, p, among=None):
         if p is None: return None

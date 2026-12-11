@@ -109,7 +109,8 @@ Gameplay rules are in [mechanics/](mechanics/).
     reads each one's collision boxes from its scene in `props/`.
   - `floorplan.py` works out the rest (each wall piece and its material, the floor tiles, shadows, windows) and
     checks the level: doors swing clear, no furniture in a wall or on other furniture, every room, enemy, gun and
-    the stairs up reachable from the start, nobody waiting alone, no two rooms side by side with the same floor tiles.
+    the stairs up reachable from the start, nobody waiting alone, no two rooms side by side with the same floor tiles,
+    nobody who can see the player arrive, no walkers next to the arrival room.
   - `python tools/levels/build.py 3` prints level 3's numbers (screens of floor, enemies per screen, rooms) and
     problems, and draws its plan to `tools/levels/plans/level_3.png`: enemies are circles (filled stays put, a
     ring walks; cyan a gun, yellow a bat or knife, purple a dog, white the heavy, pink a dodger, blue a shield),

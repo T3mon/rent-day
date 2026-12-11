@@ -344,14 +344,14 @@ Pose = 4
 Look = ExtResource("look_b")
 
 [node name="Enemy2" parent="." instance=ExtResource("e_enemy")]
-position = Vector2(420, 362)
+position = Vector2(436, 326)
 FacingDegrees = 90.0
 StartWeapon = ExtResource("w_uzi")
 
 [node name="Enemy3" parent="." instance=ExtResource("e_enemy")]
-position = Vector2(320, 400)
-Behaviour = 2
-StayInRoom = true
+position = Vector2(296, 330)
+FacingDegrees = 90.0
+Pose = 5
 Look = ExtResource("look_c")
 StartWeapon = ExtResource("w_bat")
 

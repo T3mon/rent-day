@@ -40,12 +40,17 @@ The building is played floor by floor, bottom to top.
   which checks the rules below that it can measure. After that, edit the scene in Godot.
 - Each floor has stairs up (its exit), except the last. Floors above the first also have the stairs you arrive on, with the player placed at their top.
 - Put the stairs up far from where you arrive, so the floor has to be crossed.
+- You arrive unseen: walls or shut doors stand between the arrival spot and every enemy, the nearest ones
+  just behind a wall. Nobody walks (and no dog runs) in the room you arrive in or the rooms opening onto it:
+  they would push its door open. The first move is the player's.
+- Every floor is lit: lamps, screens, aquariums and other glowing props light their own room (walls block
+  light), and one lamp a floor is a dying bulb that flickers.
 - Leave a gun near where you arrive, for a player who comes up empty-handed, and at most one more weapon lying about.
 - Stairs are walked onto, not around: keep furniture off them and leave a free approach.
 - No green anywhere in a level: green is the crosshair's colour, and it must always stand out.
-- Size: 2 to 2.7 screens of floor inside the walls (a screen is 400 x 225), in 6 to 8 rooms. One or two of
-  them small (110 x 110 or less), one or two left empty.
-- Enemies: about 6 or 7 per screen of floor, so 14 to 18 a floor, in groups of 2 to 4. Nobody waits alone:
+- Size: 2.6 to 3 screens of floor inside the walls (a screen is 400 x 225), in 10 to 12 rooms. One or two of
+  them left empty.
+- Enemies: about 8 per screen of floor, so 22 to 27 a floor, in groups of 2 to 4. Nobody waits alone:
   every enemy that stays put has another within about 110 px. About a third carry a bat or a knife.
 - Room to move: halls 64 to 96 px wide, open doorways 40 to 96 px.
 - Few doors, 2 or 3 a floor; most rooms open into each other through gaps. Never one enemy alone behind a door.
