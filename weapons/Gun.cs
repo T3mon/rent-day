@@ -18,9 +18,13 @@ public partial class Gun : Node2D
 
 	private float _cooldownLeft;
 	private float _flashLeft;
+	private float _lightLeft;
+	private const float LightTime = 0.12f; // the light outlasts the muzzle flash a little, fading
 	private Sprite2D _look;
 	private Node2D _muzzle;
 	private Sprite2D _flash;
+	private PointLight2D _light;
+	private static ImageTexture _lightTexture;
 	private AudioStreamPlayer2D _shotSound;
 	private AudioStreamPlayer2D _emptySound;
 	private AudioStreamPlayer2D _pickupSound;
@@ -33,6 +37,27 @@ public partial class Gun : Node2D
 		_shotSound = GetNode<AudioStreamPlayer2D>("ShotSound");
 		_emptySound = GetNode<AudioStreamPlayer2D>("EmptySound");
 		_pickupSound = GetNode<AudioStreamPlayer2D>("PickupSound");
+
+		// Every shot throws a faint light forward from the muzzle: a soft cone that fades out about
+		// 40 px ahead, plus a little glow on the hand. Drawn once, shared by every gun.
+		if (_lightTexture == null)
+		{
+			const int w = 48, h = 32;
+			var image = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
+			for (int x = 0; x < w; x++)
+			for (int y = 0; y < h; y++)
+			{
+				var d = new Vector2(x + 0.5f - 6f, y + 0.5f - h / 2f); // the muzzle sits 6 px in from the left
+				float reach = Mathf.Clamp(1f - d.Length() / (w - 6f), 0f, 1f);
+				float cone = Mathf.Clamp(1f - Mathf.Abs(d.Angle()) / 0.6f, 0f, 1f); // about 35 degrees each side
+				float glow = Mathf.Clamp(1f - d.Length() / 6f, 0f, 1f) * 0.6f;
+				float v = Mathf.Max(reach * reach * cone, glow);
+				image.SetPixel(x, y, new Color(v, v, v, 1f));
+			}
+			_lightTexture = ImageTexture.CreateFromImage(image);
+		}
+		_light = new PointLight2D { Texture = _lightTexture, Offset = new Vector2(24f - 6f, 0f), Color = new Color(1f, 0.85f, 0.6f), Enabled = false };
+		_muzzle.AddChild(_light);
 	}
 
 	// Puts a gun in the hand (or empties the hand, with null).
@@ -50,6 +75,7 @@ public partial class Gun : Node2D
 		_muzzle.Position = data.Muzzle;
 		_flash.Scale = Vector2.One * data.FlashSize;
 		_flash.Position = new Vector2(_flash.Texture.GetWidth() / 2f * data.FlashSize, 0f); // its near edge stays at the muzzle
+		_light.TextureScale = data.FlashSize * (1f + 0.2f * data.Shake); // the shotgun reaches a little further
 		_shotSound.Stream = data.ShotSound;
 		if (playSound)
 		{
@@ -65,6 +91,10 @@ public partial class Gun : Node2D
 		// The muzzle flash only shows for a split second after each shot.
 		_flashLeft -= (float)delta;
 		_flash.Visible = _flashLeft > 0 && Settings.Flashes;
+		_lightLeft -= (float)delta;
+		float glow = Mathf.Clamp(_lightLeft / LightTime, 0f, 1f);
+		_light.Enabled = glow > 0 && Settings.Flashes;
+		_light.Energy = 4f * glow * glow; // bright for a moment, then dies away
 	}
 
 	// How many times it has fired (the shield enemy lowers his shield for each shot).
@@ -121,6 +151,7 @@ public partial class Gun : Node2D
 		}
 
 		_flashLeft = 0.05f;
+		_lightLeft = LightTime;
 		_shotSound.PitchScale = Data.ShotPitch * (float)GD.RandRange(0.95, 1.05); // never the exact same bang twice
 		_shotSound.Play();
 		Effects.Spawn(SmokeScene, this, _muzzle.GlobalPosition, GlobalRotation);

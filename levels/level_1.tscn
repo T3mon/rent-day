@@ -400,7 +400,7 @@ Pose = 4
 Look = ExtResource("look_d")
 
 [node name="Enemy11" parent="." unique_id=174483603 instance=ExtResource("e_enemy")]
-position = Vector2(392, 216)
+position = Vector2(374, 224)
 FacingDegrees = 180.0
 Pose = 1
 StartWeapon = ExtResource("w_bat")
