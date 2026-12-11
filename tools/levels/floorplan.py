@@ -530,7 +530,7 @@ class Floor:
                 ext.append(f'[ext_resource type="{kind}"' + (f' uid="{uid}"' if uid else '') + f' path="{path}" id="{ids[path]}"]')
             return ids[path]
         floors = res('TileSet', 'res://levels/floors4.tres', 'uid://bjgk3il0xpp14', 'floors')
-        walls = res('TileSet', 'res://levels/walls3.tres', 'uid://cim5lnglo5lk3', 'walls')
+        walls = res('TileSet', 'res://levels/walls4.tres', 'uid://brq2xw6bpgi8t', 'walls')  # walls4: walls block light
         body = [f'[node name="{self.root}" type="Node2D"]', '']
         def node(name, parent, inst=None, typ=None, props=()):
             head = f'[node name="{name}"' + (f' type="{typ}"' if typ else '') + f' parent="{parent}"' + (f' instance=ExtResource("{inst}")' if inst else '') + ']'
@@ -541,6 +541,8 @@ class Floor:
             fx = lambda v: f'{int(v)}' if float(v).is_integer() else f'{v:g}'
             return f'position = Vector2({fx(x)}, {fx(y)})'
         node('Floor', '.', typ='TileMapLayer', props=[f'tile_map_data = PackedByteArray("{encode(self.floor_tiles)}")', f'tile_set = ExtResource("{floors}")'])
+        if self.ground:  # outside the ground floor it rains
+            node('Rain', '.', typ='Node2D', props=[f'script = ExtResource("{res("Script", "res://effects/Rain.cs", "uid://duamxpij73d5y", "rain")}")'])
         node('Stairs', '.', typ='Node2D')
         st = res('PackedScene', 'res://props/stairs.tscn', short='stairs')
         if self.down:

@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://props/pillar.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://props/glow.tres" id="glow_tex"]
 [ext_resource type="Script" path="res://props/Prop.cs" id="p_script"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_a"]
@@ -24,3 +25,11 @@ texture = ExtResource("1_tex")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_a")
+
+[node name="Glow" type="PointLight2D" parent="."]
+position = Vector2(0, 0)
+color = Color(1, 0.3, 0.6, 1)
+energy = 0.45
+shadow_enabled = true
+texture = ExtResource("glow_tex")
+texture_scale = 0.8

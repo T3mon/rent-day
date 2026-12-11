@@ -18,81 +18,100 @@ PLANS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plans')
 
 
 def lobby():
-    """Ground floor of an office block: one big pillared lobby you walk into from the street, glass offices on
-    its side, a loop round through the lounge, cafe and security room, the stairs up at the back."""
+    """Ground floor of an apartment block at night, walked into from the rainy street: a lobby with the
+    reception desk and aquariums, a glass-fronted arcade beside it, a pool room and a bar with a jukebox,
+    the super's TV room off the bar, a long hall to the laundry, the office with the stairs up, the toilets,
+    and an empty storeroom with a shotgun in it. Everything that glows lights its room (props/glow.tres)."""
     f = Floor('level_1.tscn', 'Level1', ground=True)
-    f.room('cafe', 'room', 'cafe hex', (96, 96, 304, 240))
-    f.room('security', 'room', 'coin rubber', (312, 136, 416, 240))
-    f.room('lift hall', 'hall', 'hotel carpet', (424, 96, 752, 240))
-    f.room('lounge', 'room', 'ring carpet', (96, 248, 248, 432))
-    f.room('lobby', 'room', 'cream marble', (256, 248, 616, 496))
-    f.room('office A', 'room', 'speckled vinyl', (624, 248, 752, 368))
-    f.room('office B', 'room', 'grid carpet', (624, 376, 752, 496))
+    f.room('bar', 'room', 'walnut parquet', (96, 96, 328, 192))
+    f.room('pool room', 'room', 'ring carpet', (96, 200, 328, 304))
+    f.room('tv room', 'room', 'deco carpet', (336, 96, 440, 200))
+    f.room('laundry', 'room', 'white hex', (448, 96, 600, 200))
+    f.room('office', 'room', 'grid carpet', (608, 96, 720, 200))
+    f.room('hall', 'hall', 'hotel carpet', (336, 208, 720, 304))
+    f.room('arcade', 'room', 'arcade carpet', (96, 312, 248, 496))
+    f.room('lobby', 'room', 'sandstone', (256, 312, 528, 496))
+    f.room('storage', 'room', 'dirty tiles', (536, 312, 720, 392))
+    f.room('toilets', 'room', 'grey tiles', (536, 400, 720, 496))
 
-    f.gap_h(496, 400, 472, thick=16)          # the front entrance
-    f.gap_v(248, 296, 392)                    # lobby - lounge
-    f.glass_v(616, 256, 320); f.gap_v(616, 328, 368)   # office A: glass front and a doorway
-    f.gap_v(616, 376, 416); f.glass_v(616, 424, 488)   # office B
-    f.gap_h(240, 496, 592)                    # lobby - lift hall
-    f.door_h(240, 352, 0)                     # lobby - security
-    f.door_v(416, 176, 90)                    # security - lift hall
-    f.gap_v(304, 168, 216)                    # cafe - security
-    f.gap_h(240, 120, 200)                    # cafe - lounge
+    f.gap_h(496, 360, 424, thick=16)                       # the front entrance
+    f.gap_h(304, 400, 496)                                 # lobby - hall
+    f.gap_h(304, 264, 320)                                 # lobby - pool room
+    f.glass_v(248, 320, 384); f.gap_v(248, 400, 464)       # arcade: glass front and a doorway
+    f.door_h(304, 136, 0)                                  # pool room - arcade
+    f.gap_v(328, 224, 288)                                 # pool room - hall
+    f.door_v(328, 140, 90)                                 # bar - tv room
+    f.gap_h(200, 480, 560)                                 # laundry - hall
+    f.gap_v(600, 120, 168)                                 # laundry - office
+    f.gap_h(200, 616, 664)                                 # office - hall
+    f.gap_h(304, 600, 680)                                 # storage - hall
+    f.gap_v(528, 336, 384)                                 # storage - lobby
+    f.door_v(528, 456, 270)                                # toilets - lobby
+    f.gap_h(192, 200, 296)                                 # bar - pool room
 
-    # lobby: reception desk, four pillars, a bench, plants, a runner from the door
-    f.prop('rug_runner', 436, 452); f.prop('rug_runner', 436, 394)
-    f.prop('counter', 404, 304); f.prop('counter', 468, 304)
-    f.prop('office_chair', 404, 286); f.prop('office_chair', 468, 286)
-    for x in (336, 536):
-        for y in (368, 448):
-            f.prop('pillar', x, y)
-    f.prop('couch', 288, 260)
-    f.prop('plant', 272, 482); f.prop('plant', 600, 482); f.prop('plant', 600, 262)
-    # lounge
-    f.prop('aquarium', 104, 344, 270)
-    f.prop('rug_shag', 172, 386)
-    f.prop('couch', 172, 420, 180); f.prop('coffee_table', 172, 388)
-    f.prop('armchair', 128, 384, 270); f.prop('armchair', 216, 384, 90)
-    f.prop('plant', 108, 260); f.prop('plant', 236, 260); f.prop('floor_lamp', 106, 420)
-    # cafe
-    f.prop('counter', 136, 104); f.prop('stove', 180, 106); f.prop('counter', 224, 104); f.prop('fridge', 272, 105)
-    f.prop('round_table', 160, 184)
-    f.prop('chair', 160, 160); f.prop('chair', 136, 184, 270); f.prop('chair', 184, 184, 90)
-    f.prop('table', 256, 192); f.prop('chair', 256, 172); f.prop('chair', 256, 212, 180)
-    # security
-    f.prop('tv', 348, 142); f.prop('desk', 348, 166); f.prop('office_chair', 348, 186, 180); f.prop('safe', 322, 150)
-    # lift hall
-    f.prop('couch', 520, 106); f.prop('trash_bins', 600, 102); f.prop('plant', 440, 108); f.prop('plant', 680, 106)
-    f.prop('couch', 680, 230, 180)
-    # office A
-    f.prop('desk', 680, 308, 270); f.prop('office_chair', 700, 308, 90); f.prop('filing_cabinets', 720, 254)
-    f.prop('plant', 740, 356)
-    # office B: nobody in, a shotgun on the floor
-    f.prop('copier', 728, 388); f.prop('box', 740, 480); f.prop('box', 724, 480); f.prop('box', 740, 464)
-    f.prop('plant', 636, 484)
-    f.weapon('shotgun', 680, 440)
+    # bar: the jukebox, the counter, a couch, two lamps
+    f.prop('jukebox', 190, 108); f.prop('couch', 256, 108)
+    f.prop('bar_counter', 150, 170); f.prop('floor_lamp', 112, 112); f.prop('floor_lamp', 316, 108)
+    # pool room
+    f.prop('pool_table', 200, 256); f.prop('floor_lamp', 316, 212); f.prop('plant', 240, 292)
+    # tv room: the big TV, a couch facing it, a lamp
+    f.prop('tv', 392, 108); f.prop('couch', 400, 180, 180); f.prop('floor_lamp', 428, 108)
+    # laundry
+    for x in (472, 508, 544):
+        f.prop('washer_dryer', x, 106)
+    f.prop('sink', 586, 104); f.prop('box', 460, 188)
+    # office, with the stairs up
+    f.prop('desk', 650, 150); f.prop('office_chair', 650, 128); f.prop('filing_cabinets', 676, 190)
+    f.prop('floor_lamp', 618, 106)
+    f.stairs(up=(696, 124))
+    # hall
+    f.prop('couch', 388, 218); f.prop('plant', 344, 296); f.prop('trash_bins', 694, 296); f.prop('floor_lamp', 708, 220)
+    # arcade: machines along the wall and the back, a bean bag, a lamp
+    for y in (368, 392, 416, 440):
+        f.prop('arcade', 108, y, 270)
+    for x in (140, 164, 188):
+        f.prop('arcade', x, 484, 180)
+    f.prop('bean_bag', 230, 330); f.prop('floor_lamp', 236, 484)
+    # lobby: reception desk, aquariums, pillars, a runner from the door
+    f.prop('rug_runner', 392, 460)
+    f.prop('counter', 464, 344); f.prop('office_chair', 464, 326)
+    f.prop('aquarium', 516, 360, 90); f.prop('aquarium', 262, 480, 90)
+    f.prop('pillar', 320, 440); f.prop('pillar', 464, 440)
+    f.prop('floor_lamp', 512, 324); f.prop('plant', 480, 484)
+    # storage: nobody, a shotgun, a dying lamp
+    f.prop('box', 708, 380); f.prop('box', 692, 380); f.prop('box', 708, 364); f.prop('cabinet', 560, 322)
+    f.prop('floor_lamp', 690, 330)
+    f.weapon('shotgun', 630, 360)
+    # toilets
+    f.prop('toilet', 676, 486); f.prop('toilet', 704, 486); f.prop('sink', 600, 408); f.prop('sink', 624, 408)
+    f.prop('floor_lamp', 708, 412)
 
-    f.stairs(up=(728, 124))
-    f.start(436, 540)
-    f.weapon('bat', 500, 536)
+    f.start(392, 540)
+    f.weapon('pistol', 360, 530)
 
     E = f.enemy
-    E(404, 286, face=90, pose='sit')                                # receptionist
-    E(444, 282, face=180, pose='talk', gun='knife', look='b')
-    E(300, 470, act='patrol', gun='bat', look='c')
-    E(172, 418, face=270, pose='sit', gun='uzi', look='d')          # lounge
-    E(128, 384, face=0, pose='sit')
-    E(190, 300, act='wander', stay=True, gun='bat', look='b')
-    E(224, 124, face=90, pose='drink', gun='knife')                 # cafe
-    E(160, 162, face=90, pose='sit', look='c')
-    E(184, 184, face=180, pose='sit', gun='shotgun')
-    E(348, 186, face=270, pose='sit', look='d')                     # security
-    E(392, 216, face=180, pose='smoke', gun='bat')
-    E(472, 200, act='patrol', gun='uzi', look='b')                  # lift hall
-    E(660, 128, face=180, pose='smoke')
-    E(634, 128, face=0, pose='talk', gun='knife', look='c')
-    E(700, 308, face=180, pose='sit', look='d')                     # office A
-    E(660, 344, act='wander', stay=True, look='b')
+    E(464, 326, face=90, pose='sit', look='b')                     # lobby: receptionist, a guard, a wanderer
+    E(420, 362, face=90, gun='uzi')
+    E(320, 400, act='wander', stay=True, gun='bat', look='c')
+    E(126, 380, face=180, look='d')                                # arcade: two playing, one walking about
+    E(164, 466, face=90, look='b')
+    E(190, 350, act='wander', stay=True, gun='knife')
+    E(150, 150, face=90, pose='drink', gun='bat', look='c')        # bar
+    E(256, 110, face=90, pose='sit', gun='shotgun')
+    E(220, 150, act='wander', stay=True, look='b')
+    E(156, 256, face=0, pose='talk', gun='knife')                  # pool room
+    E(244, 256, face=180, pose='talk', look='d')
+    E(110, 230, face=0, pose='lean', gun='bat')
+    E(620, 450, face=0, pose='smoke', gun='knife')                 # toilets
+    E(646, 450, face=180, pose='phone', look='c')
+    E(388, 180, face=270, pose='sit', look='b')                    # tv room
+    E(412, 180, face=270, pose='sit', gun='bat')
+    E(500, 150, face=180, pose='smoke', look='c')                  # laundry
+    E(528, 150, face=180, pose='phone', gun='knife', look='d')
+    E(650, 128, face=90, pose='sit', gun='uzi')                    # office
+    E(690, 168, face=180, gun='shotgun', look='b')
+    E(388, 220, face=90, pose='sit', look='c')                     # hall
+    E(560, 256, act='patrol', gun='bat')
     return f
 
 

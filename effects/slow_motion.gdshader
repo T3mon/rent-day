@@ -1,4 +1,5 @@
 shader_type canvas_item;
+render_mode unshaded; // drawn as it is: the level's night tint (CanvasModulate) is already in the screen it reads
 
 // Slow motion over the level (Main lays it above the walls; you, bullets and afterimages draw over it):
 // the colours washed a little toward blue, soft dark edges, faint scanlines, red and cyan pulled apart at

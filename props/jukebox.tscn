@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="Texture2D" path="res://props/jukebox.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://props/jukebox_frames.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://props/glow.tres" id="glow_tex"]
 [ext_resource type="Script" path="res://props/Prop.cs" id="p_script"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_a"]
@@ -8,6 +9,9 @@ size = Vector2(18, 14)
 
 [node name="Jukebox" type="StaticBody2D"]
 script = ExtResource("p_script")
+FrameTime = 0.12
+FrameLight = Array[Color]([Color(1.000, 0.478, 0.902, 1.0), Color(1.000, 0.478, 0.902, 0.7), Color(0.176, 0.886, 0.902, 1.0), Color(0.176, 0.886, 0.902, 0.7), Color(0.992, 0.933, 0.510, 1.0), Color(0.992, 0.933, 0.510, 0.7), Color(1.000, 0.165, 0.427, 1.0), Color(1.000, 0.165, 0.427, 0.7)])
+LightStep = 1
 Height = 6.0
 collision_layer = 16
 collision_mask = 0
@@ -16,9 +20,19 @@ collision_mask = 0
 self_modulate = Color(0, 0, 0, 0.5)
 position = Vector2(2, 2)
 texture = ExtResource("1_tex")
+hframes = 8
 
 [node name="Sprite" type="Sprite2D" parent="."]
 texture = ExtResource("1_tex")
+hframes = 8
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_a")
+
+[node name="Glow" type="PointLight2D" parent="."]
+position = Vector2(0, 2)
+color = Color(1.000, 0.478, 0.902, 1.0)
+energy = 1.4
+shadow_enabled = true
+texture = ExtResource("glow_tex")
+texture_scale = 1.8

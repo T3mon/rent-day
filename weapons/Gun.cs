@@ -56,7 +56,7 @@ public partial class Gun : Node2D
 			}
 			_lightTexture = ImageTexture.CreateFromImage(image);
 		}
-		_light = new PointLight2D { Texture = _lightTexture, Offset = new Vector2(24f - 6f, 0f), Color = new Color(1f, 0.85f, 0.6f), Enabled = false };
+		_light = new PointLight2D { Texture = _lightTexture, Offset = new Vector2(24f - 6f, 0f), Color = new Color(1f, 0.85f, 0.6f), Enabled = false, ShadowEnabled = true };
 		_muzzle.AddChild(_light);
 	}
 

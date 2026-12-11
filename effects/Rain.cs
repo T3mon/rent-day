@@ -172,20 +172,28 @@ public partial class Rain : Node2D
 			_boltAge += dt;
 		}
 
+		Flash = BoltNow();
 		_ground.QueueRedraw();
 		_air.QueueRedraw();
 	}
 
 	// How bright the lightning is now, 0 when there is none (or flashes are off in the settings).
-	private float Lightning()
+	private float Lightning() => _sky <= 0f ? 0f : Flash * _sky;
+
+	// The bolt's own brightness, 0..1, wherever you are: windows flare with it (WindowGlow).
+	public static float Flash { get; private set; }
+
+	public override void _ExitTree() => Flash = 0f;
+
+	private float BoltNow()
 	{
-		if (_boltAge < 0f || !Settings.Flashes || _sky <= 0f)
+		if (_boltAge < 0f || !Settings.Flashes)
 			return 0f;
 		float age = _boltAge;
 		foreach (var (time, from, to) in Bolt)
 		{
 			if (age < time)
-				return Mathf.Lerp(from, to, age / time) * _sky;
+				return Mathf.Lerp(from, to, age / time);
 			age -= time;
 		}
 		_boltAge = -1f;

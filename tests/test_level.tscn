@@ -21,6 +21,11 @@
 [ext_resource type="Resource" uid="uid://b03f2uueuetc8" path="res://weapons/uzi.tres" id="uzi"]
 [ext_resource type="TileSet" uid="uid://cim5lnglo5lk3" path="res://levels/walls3.tres" id="walls"]
 
+[ext_resource type="PackedScene" path="res://props/aquarium.tscn" id="p_aquarium"]
+[ext_resource type="PackedScene" path="res://props/tv.tscn" id="p_tv"]
+[ext_resource type="PackedScene" path="res://props/jukebox.tscn" id="p_jukebox"]
+[ext_resource type="PackedScene" path="res://props/arcade.tscn" id="p_arcade"]
+[ext_resource type="PackedScene" path="res://props/floor_lamp.tscn" id="p_floor_lamp"]
 [node name="TestLevel" type="Node2D" unique_id=1602461833]
 
 [node name="Floor" type="TileMapLayer" parent="." unique_id=378676617]
@@ -118,6 +123,25 @@ position = Vector2(696, 132)
 
 [node name="Glass3" parent="Props" unique_id=1293387747 instance=ExtResource("glass")]
 position = Vector2(728, 132)
+
+[node name="Aquarium" parent="Props" instance=ExtResource("p_aquarium")]
+position = Vector2(1150, 440)
+
+[node name="Tv" parent="Props" instance=ExtResource("p_tv")]
+position = Vector2(1100, 120)
+
+[node name="Jukebox" parent="Props" instance=ExtResource("p_jukebox")]
+position = Vector2(990, 170)
+
+[node name="Arcade" parent="Props" instance=ExtResource("p_arcade")]
+position = Vector2(990, 240)
+
+[node name="FloorLamp" parent="Props" instance=ExtResource("p_floor_lamp")]
+position = Vector2(1236, 150)
+
+[node name="FlickeringLamp" parent="Props" instance=ExtResource("p_floor_lamp")]
+position = Vector2(1236, 300)
+Flicker = true
 
 [node name="Doors" type="Node2D" parent="." unique_id=1166606984]
 
