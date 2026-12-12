@@ -1,0 +1,12 @@
+#!/bin/sh
+# Godot sometimes saves a level with "FrameLight = PackedColorArray()" on animated props, which wipes the
+# prop's own light colours (the fireplace stops flickering, the TV light stops changing). Strip those lines
+# from every staged scene, in the commit and on disk, so a level saved in the editor commits safely.
+git diff --cached --name-only --diff-filter=AM -- '*.tscn' | while read -r f; do
+	git show ":$f" | grep -qx 'FrameLight = PackedColorArray()' || continue
+	blob=$(git show ":$f" | grep -vx 'FrameLight = PackedColorArray()' | git hash-object -w --stdin)
+	git update-index --cacheinfo "$(git ls-files -s -- "$f" | cut -d' ' -f1),$blob,$f"
+	[ -f "$f" ] && sed -i '/^FrameLight = PackedColorArray()$/d' "$f"
+	echo "pre-commit: removed empty FrameLight from $f"
+done
+exit 0

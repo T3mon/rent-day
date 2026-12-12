@@ -143,15 +143,12 @@ position = Vector2(150, 504)
 
 [node name="Arcade" parent="Props" unique_id=1672785180 instance=ExtResource("p_arcade")]
 position = Vector2(196, 436)
-FrameLight = PackedColorArray()
 
 [node name="Arcade2" parent="Props" unique_id=233658527 instance=ExtResource("p_arcade")]
 position = Vector2(220, 436)
-FrameLight = PackedColorArray()
 
 [node name="Fireplace" parent="Props" unique_id=1506669406 instance=ExtResource("p_fireplace")]
 position = Vector2(380, 72)
-FrameLight = PackedColorArray()
 
 [node name="VelvetSectional" parent="Props" unique_id=509356102 instance=ExtResource("p_velvet_sectional")]
 position = Vector2(340, 140)
@@ -169,15 +166,12 @@ position = Vector2(380, 130)
 [node name="Aquarium" parent="Props" unique_id=411106897 instance=ExtResource("p_aquarium")]
 position = Vector2(252, 160)
 rotation = -1.570796
-FrameLight = PackedColorArray()
 
 [node name="Tv" parent="Props" unique_id=313858701 instance=ExtResource("p_tv")]
 position = Vector2(480, 72)
-FrameLight = PackedColorArray()
 
 [node name="Jukebox" parent="Props" unique_id=232684291 instance=ExtResource("p_jukebox")]
 position = Vector2(260, 76)
-FrameLight = PackedColorArray()
 
 [node name="FloorLamp3" parent="Props" unique_id=1086901484 instance=ExtResource("p_floor_lamp")]
 position = Vector2(504, 140)
@@ -247,7 +241,6 @@ rotation = -1.570796
 
 [node name="Tv2" parent="Props" unique_id=869146927 instance=ExtResource("p_tv")]
 position = Vector2(650, 296)
-FrameLight = PackedColorArray()
 
 [node name="Couch2" parent="Props" unique_id=197101184 instance=ExtResource("p_couch")]
 position = Vector2(650, 360)
